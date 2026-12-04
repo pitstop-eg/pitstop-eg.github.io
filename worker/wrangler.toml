@@ -16,5 +16,5 @@ run_worker_first = ["/api/*", "/admin/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "pitstop-briefs"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "0ec206d4-7c88-4cca-a7ab-323674f679a6"
 migrations_dir = "migrations"

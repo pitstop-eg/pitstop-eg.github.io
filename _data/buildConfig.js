@@ -1,6 +1,6 @@
 // Build-time constants that stay in code rather than PagesCMS.
 // Update `workerOrigin` once your Cloudflare Workers subdomain (or custom domain) is set.
-const WORKER_ORIGIN = "https://pitstop-inbox.workers.dev";
+const WORKER_ORIGIN = "https://brief.pitstop-agency-eg.workers.dev";
 const DEV_WORKER_ORIGIN = "http://localhost:8787";
 
 module.exports = ({ eleventy }) => {
