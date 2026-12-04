@@ -3,12 +3,15 @@ main = "src/index.mjs"
 compatibility_date = "2026-01-01"
 workers_dev = true
 
-# The admin shell is served straight from assets, so those requests never
-# invoke the Worker. Keep `run_worker_first` unset (default false) so asset
-# requests stay free of the Worker's daily request quota.
+# Static assets (/admin, /404.html, /assets/*) are served straight from assets
+# without invoking the Worker so they stay free of the daily request quota.
+# Route API paths to the Worker first so browser form POSTs (`Sec-Fetch-Mode:
+# navigate` on `/api/briefs` when JS is off) are not rejected with 405 by the
+# asset handler before reaching `src/index.mjs`.
 [assets]
 directory = "./public"
 not_found_handling = "404-page"
+run_worker_first = ["/api/*", "/admin/api/*"]
 
 [[d1_databases]]
 binding = "DB"

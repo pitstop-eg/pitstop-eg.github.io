@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import worker from "../worker/src/index.mjs";
 
@@ -452,6 +452,33 @@ test("admin.html uses ?brief= deep links matching Telegram notifications", () =>
   const adminHtml = readFileSync(new URL("../worker/public/admin.html", import.meta.url), "utf8");
   assert.match(adminHtml, /URLSearchParams\(location\.search\)\.get\("brief"\)/);
   assert.match(adminHtml, /\/admin\/api\/briefs/);
+});
+
+test("worker static pages and assets carry PitStop brand marks and tokens", () => {
+  for (const asset of [
+    "../worker/public/assets/logo-white.png",
+    "../worker/public/assets/favicon.svg",
+    "../worker/public/assets/favicon.png",
+    "../worker/public/assets/apple-touch-icon.png",
+  ]) {
+    assert.ok(existsSync(new URL(asset, import.meta.url)), `missing ${asset}`);
+  }
+
+  for (const file of ["../worker/public/admin.html", "../worker/public/404.html"]) {
+    const html = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.match(html, /src="\/assets\/logo-white\.png"/);
+    assert.match(html, /--red:\s*#D81316;/);
+    assert.match(html, /--asphalt:\s*#0A0F15;/);
+    assert.match(html, /--paper:\s*#F1EEEB;/);
+  }
+
+  const errorHtml = readFileSync(new URL("../worker/public/404.html", import.meta.url), "utf8");
+  assert.match(errorHtml, /class="error-sign"/);
+  assert.match(errorHtml, /class="flag"/);
+  assert.match(errorHtml, /This page isn't on the track/);
+
+  const wranglerToml = readFileSync(new URL("../worker/wrangler.toml", import.meta.url), "utf8");
+  assert.match(wranglerToml, /run_worker_first\s*=\s*\["\/api\/\*",\s*"\/admin\/api\/\*"\]/);
 });
 
 test("invalid session signature is rejected", async () => {

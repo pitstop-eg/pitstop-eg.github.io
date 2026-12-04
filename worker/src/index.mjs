@@ -207,6 +207,7 @@ function renderSubmissionHtml({ ok, error, page }) {
   const isEn = page === "/en";
   const dir = isEn ? "ltr" : "rtl";
   const lang = isEn ? "en" : "ar";
+  const homeUrl = isEn ? `${SITE_ORIGIN}/en/` : `${SITE_ORIGIN}/`;
   const returnUrl = isEn ? `${SITE_ORIGIN}/en/#contact` : `${SITE_ORIGIN}/#contact`;
 
   const title = isEn
@@ -224,7 +225,7 @@ function renderSubmissionHtml({ ok, error, page }) {
         ? `Please go back and check your form details (${error}), or email us directly.`
         : `تأكد من بيانات الفورم وحاول مرة تانية (${error})، أو ابعتلنا على الإيميل مباشرة.`);
   const backLabel = isEn ? "Back to PitStop" : "ارجع للموقع";
-  const emailLabel = isEn ? "Email pitstop.agency.eg@gmail.com" : "ابعتلنا على الإيميل";
+  const emailLabel = isEn ? "or email pitstop.agency.eg@gmail.com" : "أو ابعتلنا على الإيميل";
 
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${dir}">
@@ -232,80 +233,153 @@ function renderSubmissionHtml({ ok, error, page }) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A0F15">
 <title>${escapeHtml(title)}</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --red: #D81316;
+    --red-deep: #A11F1D;
+    --yellow: #FDBC07;
+    --asphalt: #0A0F15;
+    --track: #625D5E;
+    --paper: #F1EEEB;
+  }
+  * { box-sizing: border-box; margin: 0; }
   body {
-    background: #0A0F15;
-    color: #F1EEEB;
-    font-family: Cairo, Tahoma, Arial, sans-serif;
-    font-size: 16px;
-    line-height: 1.75;
+    background: var(--asphalt);
+    color: var(--paper);
+    font-family: "Cairo", Tahoma, Arial, sans-serif;
+    line-height: 1.8;
     min-height: 100svh;
     display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 960px; width: 100%; margin: 0 auto; padding: 0 1.25rem; }
+  a:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+  ::selection { background: var(--yellow); color: var(--asphalt); }
+  h1 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  .site-header { background: var(--asphalt); color: var(--paper); }
+  .site-header .wrap { display: flex; align-items: center; padding: 1.1rem 1.25rem; }
+  .brand { display: inline-flex; flex: none; }
+  .brand img { display: block; height: 28px; width: auto; }
+
+  main { flex: 1; display: grid; }
+  .submission {
+    position: relative;
+    display: grid;
+    align-content: center;
+    min-height: calc(100svh - 4rem);
+    padding: 4.5rem 0 7.5rem;
+  }
+  .tagline {
+    display: flex;
     align-items: center;
-    justify-content: center;
-    padding: 24px 20px;
-  }
-  main {
-    width: 100%;
-    max-width: 560px;
-    border-top: 3px solid ${ok ? "#D81316" : "#FDBC07"};
-    background: #111822;
-    padding: 32px 24px;
-  }
-  .badge {
-    display: inline-block;
-    font-size: 0.85rem;
+    gap: .6rem;
+    font-size: .85rem;
+    letter-spacing: .16em;
+    font-variant-caps: small-caps;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: ${ok ? "#D81316" : "#FDBC07"};
-    margin-bottom: 10px;
+    color: ${ok ? "var(--paper)" : "var(--yellow)"};
+  }
+  .checker {
+    display: inline-block;
+    flex: none;
+    width: 1.4rem;
+    height: 1.4rem;
+    margin-inline-end: .4rem;
+    background:
+      conic-gradient(${ok ? "var(--red)" : "var(--yellow)"} 25%, transparent 0 50%, ${ok ? "var(--red)" : "var(--yellow)"} 0 75%, transparent 0)
+      0 0 / .7rem .7rem;
   }
   h1 {
-    font-size: clamp(1.6rem, 4vw, 2.2rem);
-    font-weight: 700;
-    line-height: 1.25;
-    margin-bottom: 12px;
+    margin-top: 1.1rem;
+    font-size: clamp(2.1rem, 5vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+    max-width: ${isEn ? "24ch" : "18ch"};
+    overflow-wrap: anywhere;
   }
-  p {
-    color: #D7D2CE;
-    margin-bottom: 24px;
+  .lede {
+    margin-top: 1.1rem;
+    max-width: 52ch;
+    opacity: .8;
     overflow-wrap: anywhere;
   }
   .actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
+    gap: .75rem 1.5rem;
+    margin-top: 2rem;
   }
   .btn {
-    display: inline-block;
-    background: #D81316;
-    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .75rem 1.9rem;
+    background: var(--red);
+    color: #fff;
     text-decoration: none;
-    font-weight: 700;
-    padding: 10px 22px;
+    font: inherit;
+    font-weight: 800;
     border-radius: 4px;
+    transition: background .25s;
   }
-  .btn:hover { background: #A11F1D; }
-  .mail {
-    color: #FDBC07;
-    font-weight: 600;
-    text-underline-offset: 4px;
+  .btn:hover { background: var(--red-deep); }
+  .btn svg { width: 1.15em; height: 1.15em; flex: none; transition: transform .35s cubic-bezier(.16,1,.3,1); }
+  .btn:hover svg { transform: translateX(4px); }
+  html[dir="rtl"] .btn svg { transform: scaleX(-1); }
+  html[dir="rtl"] .btn:hover svg { transform: scaleX(-1) translateX(4px); }
+  .quiet { color: var(--paper); text-underline-offset: .2em; }
+  .quiet:hover { color: var(--yellow); }
+  .flag {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 28px;
+    background:
+      conic-gradient(var(--paper) 25%, transparent 0 50%, var(--paper) 0 75%, transparent 0)
+      0 0 / 28px 28px;
+    animation: contact-flag 3.6s linear infinite;
+  }
+  @keyframes contact-flag { to { background-position: 28px 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .flag { animation: none; }
+    .btn, .btn svg { transition: none; }
   }
 </style>
 </head>
 <body>
-  <main>
-    <p class="badge">${escapeHtml(badge)}</p>
-    <h1>${escapeHtml(heading)}</h1>
-    <p>${escapeHtml(bodyText)}</p>
-    <div class="actions">
-      <a class="btn" href="${returnUrl}">${escapeHtml(backLabel)}</a>
-      ${ok ? "" : `<a class="mail" href="mailto:pitstop.agency.eg@gmail.com">${escapeHtml(emailLabel)}</a>`}
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="${homeUrl}">
+        <img src="/assets/logo-white.png" alt="PitStop" width="78" height="28">
+      </a>
     </div>
+  </header>
+  <main>
+    <section class="submission">
+      <div class="wrap">
+        <p class="tagline"><span class="checker" aria-hidden="true"></span>${escapeHtml(badge)}</p>
+        <h1>${escapeHtml(heading)}</h1>
+        <p class="lede">${escapeHtml(bodyText)}</p>
+        <div class="actions">
+          <a class="btn" href="${returnUrl}">${escapeHtml(backLabel)} <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16.1716 10.9999L10.8076 5.63589L12.2218 4.22168L20 11.9999L12.2218 19.778L10.8076 18.3638L16.1716 12.9999H4V10.9999H16.1716Z"/></svg></a>
+          ${ok ? "" : `<a class="quiet" href="mailto:pitstop.agency.eg@gmail.com">${escapeHtml(emailLabel)}</a>`}
+        </div>
+      </div>
+      <div class="flag" aria-hidden="true"></div>
+    </section>
   </main>
 </body>
 </html>`;
