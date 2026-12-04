@@ -271,6 +271,15 @@ content:
           - name: heading
             label: Section Heading
             type: string
+          - name: carouselLabel
+            label: Carousel ARIA Label
+            type: string
+          - name: prevLabel
+            label: Previous Button ARIA Label
+            type: string
+          - name: nextLabel
+            label: Next Button ARIA Label
+            type: string
       - name: contact
         label: Contact & Brief Form
         type: object
@@ -525,6 +534,15 @@ content:
         fields:
           - name: heading
             label: Section Heading
+            type: string
+          - name: carouselLabel
+            label: Carousel ARIA Label
+            type: string
+          - name: prevLabel
+            label: Previous Button ARIA Label
+            type: string
+          - name: nextLabel
+            label: Next Button ARIA Label
             type: string
           - name: markdownHeading
             label: Markdown Mirror Heading

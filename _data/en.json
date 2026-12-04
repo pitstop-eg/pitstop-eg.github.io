@@ -91,7 +91,10 @@
   },
   "team": {
     "heading": "PitStop Team",
-    "markdownHeading": "The Team"
+    "markdownHeading": "The Team",
+    "carouselLabel": "Team members",
+    "prevLabel": "Previous member",
+    "nextLabel": "Next member"
   },
   "contact": {
     "heading": "Got a project or an idea?",

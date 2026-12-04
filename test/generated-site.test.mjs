@@ -57,6 +57,7 @@ test("build outputs both languages, markdown mirrors, 404, sitemap, and discover
     "style.css",
     "assets/js/form.js",
     "assets/js/menu.js",
+    "assets/js/carousel.js",
     ".well-known/ai-catalog.json",
     ".well-known/agent-skills/index.json",
     ".well-known/agent-skills/pitstop-site-guide.md",

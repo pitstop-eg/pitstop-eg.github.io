@@ -90,7 +90,10 @@
     ]
   },
   "team": {
-    "heading": "الفريق"
+    "heading": "الفريق",
+    "carouselLabel": "أعضاء الفريق",
+    "prevLabel": "العضو السابق",
+    "nextLabel": "العضو التالي"
   },
   "contact": {
     "heading": "عندك مشروع أو فكرة؟",

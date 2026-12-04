@@ -137,29 +137,41 @@
     </div>
   </section>
 
-  <section class="team" id="team">
+  <section class="team" id="team" aria-roledescription="carousel" aria-label="{{ copy.team.carouselLabel }}">
     <div class="wrap">
-      <h2>{{ copy.team.heading }}</h2>
-      <div class="crew">
-        {%- for member in team.members %}
-        {%- set memberName = member.name[locale] or member.name.en or member.name.ar %}
-        {%- set memberRole = member.role[locale] or member.role.en or member.role.ar %}
-        {%- set resolvedLinks = member.links | resolveTeamLinks(locale) %}
-        <article class="member">
-          {%- if member.photo %}
-          <figure class="photo"><img src="{{ member.photo | assetPath(assetPrefix) }}" alt="{{ memberName }}"></figure>
-          {%- endif %}
-          <h3>{{ memberName }}</h3>
-          <p class="role">{{ memberRole }}</p>
-          {%- if resolvedLinks.length %}
-          <p class="links">
-            {%- for link in resolvedLinks %}
-            <a href="{{ link.url }}"{% if link.isExternal %} target="_blank" rel="noopener noreferrer"{% endif %}><i class="{{ link.icon }}" aria-hidden="true"></i> {{ link.label }}</a>
-            {%- endfor %}
-          </p>
-          {%- endif %}
-        </article>
-        {%- endfor %}
+      <div class="team-head">
+        <h2>{{ copy.team.heading }}</h2>
+        <div class="crew-controls" hidden>
+          <span class="crew-counter" aria-live="polite" dir="ltr">01 / {{ "0" + team.members.length if team.members.length < 10 else team.members.length }}</span>
+          <div class="crew-nav">
+            <button class="crew-btn" type="button" data-crew-prev aria-label="{{ copy.team.prevLabel }}" aria-controls="team-crew"><i class="ri-arrow-left-line" aria-hidden="true"></i></button>
+            <button class="crew-btn" type="button" data-crew-next aria-label="{{ copy.team.nextLabel }}" aria-controls="team-crew"><i class="ri-arrow-right-line" aria-hidden="true"></i></button>
+          </div>
+        </div>
+      </div>
+      <div class="crew-stage">
+        <div class="crew" id="team-crew" tabindex="0">
+          {%- for member in team.members %}
+          {%- set memberName = member.name[locale] or member.name.en or member.name.ar %}
+          {%- set memberRole = member.role[locale] or member.role.en or member.role.ar %}
+          {%- set resolvedLinks = member.links | resolveTeamLinks(locale) %}
+          <article class="member">
+            {%- if member.photo %}
+            <figure class="photo"><img src="{{ member.photo | assetPath(assetPrefix) }}" alt="{{ memberName }}"></figure>
+            {%- endif %}
+            <h3>{{ memberName }}</h3>
+            <p class="role">{{ memberRole }}</p>
+            {%- if resolvedLinks.length %}
+            <p class="links">
+              {%- for link in resolvedLinks %}
+              <a href="{{ link.url }}"{% if link.isExternal %} target="_blank" rel="noopener noreferrer"{% endif %}><i class="{{ link.icon }}" aria-hidden="true"></i> {{ link.label }}</a>
+              {%- endfor %}
+            </p>
+            {%- endif %}
+          </article>
+          {%- endfor %}
+        </div>
+        <div class="crew-progress" aria-hidden="true" hidden><span class="crew-progress-bar"></span></div>
       </div>
     </div>
   </section>
@@ -252,5 +264,6 @@
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "{{ buildConfig.analyticsToken }}"}'></script>
 <script src="{{ assetPrefix }}assets/js/form.js"></script>
 <script src="{{ assetPrefix }}assets/js/menu.js"></script>
+<script src="{{ assetPrefix }}assets/js/carousel.js"></script>
 </body>
 </html>

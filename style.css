@@ -345,12 +345,87 @@ html[dir="rtl"] .services .acc summary::before { transform-origin: 100% 50%; }
   background: conic-gradient(var(--red) 0 25%, transparent 0 50%, var(--red) 0 75%, transparent 0);
 }
 
-/* Team cards: photo-first, grayscale→color reveal. */
-.team .crew { display: grid; gap: 1.5rem; }
-.team .member {
-  background: rgba(216, 19, 16, .06);
-  transition: background-color .3s ease;
+/* Team carousel: pit-lane horizontal track, grayscale→color reveal. */
+.team-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 2.25rem;
 }
+.team-head h2 { margin-bottom: 0; }
+.crew-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.crew-controls[hidden],
+.crew-progress[hidden] { display: none; }
+.crew-counter {
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .08em;
+  color: var(--asphalt);
+}
+.crew-nav {
+  display: flex;
+  gap: .5rem;
+}
+.crew-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(10, 15, 21, .22);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--asphalt);
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+}
+.crew-btn:hover {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.crew-btn:active { background: var(--red-deep); border-color: var(--red-deep); }
+.crew-btn i { transition: transform .2s ease; }
+html[dir="rtl"] .crew-btn i { transform: scaleX(-1); }
+
+.team .crew {
+  display: flex;
+  gap: 1.5rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: .25rem;
+}
+.team .crew::-webkit-scrollbar { display: none; }
+.team .crew:focus-visible {
+  outline: 3px solid var(--red-deep);
+  outline-offset: 4px;
+}
+.team .member {
+  position: relative;
+  flex: 0 0 82%;
+  scroll-snap-align: start;
+  background: rgba(216, 19, 16, .06);
+  border-top: 3px solid rgba(216, 19, 16, .35);
+  transition: background-color .3s ease, border-color .3s ease;
+}
+.team .member:only-child { flex: 0 0 min(100%, 24rem); }
+.team .member:hover,
+.team .member:focus-within,
+.team .member[data-active="true"] { border-top-color: var(--red); }
 .team .member:hover,
 .team .member:focus-within { background: rgba(216, 19, 16, .12); }
 .team .photo {
@@ -389,8 +464,37 @@ html[dir="rtl"] .services .acc summary::before { transform-origin: 100% 50%; }
 .team .links a { font-weight: 600; color: var(--asphalt); text-decoration: none; transition: color .2s ease; }
 .team .links a:hover { color: var(--red-deep); }
 .team .links a:focus-visible { outline: 3px solid var(--red-deep); outline-offset: 2px; }
+
+.crew-progress {
+  margin-top: 1.5rem;
+  height: 3px;
+  background: rgba(10, 15, 21, .14);
+  overflow: hidden;
+}
+.crew-progress-bar {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--red);
+  transform-origin: left center;
+  transform: scaleX(var(--crew-progress, .333));
+  transition: transform .45s cubic-bezier(.16, 1, .3, 1);
+}
+html[dir="rtl"] .crew-progress-bar { transform-origin: right center; }
+
 @media (min-width: 48rem) {
-  .team .crew { grid-template-columns: repeat(3, 1fr); }
+  .team .member { flex: 0 0 calc((100% - 1.5rem) / 2); }
+}
+@media (min-width: 64rem) {
+  .team .member { flex: 0 0 calc((100% - 3rem) / 3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team .crew { scroll-behavior: auto; }
+  .team .member,
+  .team .photo img,
+  .crew-btn,
+  .crew-btn i,
+  .crew-progress-bar { transition: none; }
 }
 
 /* 404: the one page where the visitor is off the track, so the pit-lane sign
