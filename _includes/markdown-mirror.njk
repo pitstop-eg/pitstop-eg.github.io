@@ -1,0 +1,32 @@
+{%- set copy = ar if locale == "ar" else en -%}
+{%- set isAr = locale == "ar" -%}
+# {{ copy.meta.title | safe }}
+
+{{ copy.hero.lede | safe }}
+
+**{{ buildConfig.tagline | safe }}**
+
+## {{ copy.lanes.heading | safe }}
+{% for item in copy.lanes.items %}
+{{ loop.index }}. **{{ item.title | safe }}** — {{ item.summary | replace(r/\.+$/, "") | safe }}: {{ item.deliverables | join(", " if not isAr else "، ") | safe }}.
+{%- endfor %}
+
+## {{ copy.pitStop.markdownHeading | safe }}
+
+{{ copy.pitStop.lede | safe }}
+{% for stage in copy.pitStop.stages %}
+{{ loop.index }}. **{{ stage.title | safe }}** — {{ stage.description | safe }}
+{%- endfor %}
+
+## {{ (copy.team.markdownHeading or copy.team.heading) | safe }}
+{% for member in copy.team.members %}{%- set media = site.team[member.id] %}
+- **{{ member.name | safe }}** — {{ member.role | safe }}{% if media and (media.website or media.instagram) %} — {% if media.website %}[{{ copy.team.portfolioLabel | safe }}]({{ media.website | safe }}){% endif %}{% if media.website and media.instagram %} · {% endif %}{% if media.instagram %}[{{ copy.team.instagramLabel | safe }}]({{ media.instagram | safe }}){% endif %}{% endif %}
+{%- endfor %}
+
+## {{ copy.contact.markdownHeading | safe }}
+
+{{ copy.contact.markdownLine | safe }}
+
+- [{{ copy.footer.facebookShort | safe }}]({{ site.social.facebook | safe }}) · [{{ copy.footer.instagramShort | safe }}]({{ site.social.instagram | safe }}) · [{{ copy.footer.tiktokShort | safe }}]({{ site.social.tiktok | safe }})
+
+© 2026 {{ site.name | safe }}. {{ copy.footer.markdownRights | safe }}

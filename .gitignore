@@ -1,5 +1,9 @@
 brand-assets/
 .scratch/
+node_modules/
+_site/
+worker/.dev.vars
+worker/.wrangler/
 
 # Skills
 .impeccable/

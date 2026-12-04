@@ -1,0 +1,178 @@
+{
+  "meta": {
+    "title": "PitStop | مواقع وإعلانات ميتا وهوية بصرية في مصر",
+    "description": "PitStop فريق مصري بيعمل مواقع وسيستمز مخصصة، هوية بصرية، إعلانات ميتا وفيديوهات ريلز للبراندات الصغيرة والمتوسطة في مصر. شغل نضيف ومواعيد بنحترمها.",
+    "ogImageAlt": "شعار PitStop مع عبارة Every brand deserves a pit stop.",
+    "themeColor": "#0A0F15"
+  },
+  "nav": {
+    "mainAriaLabel": "التنقل الرئيسي",
+    "lanes": "خدماتنا",
+    "pitStop": "البيت ستوب",
+    "team": "الفريق",
+    "cta": "ابدأ مشروعك",
+    "langSwitchLabel": "EN",
+    "openMenuLabel": "فتح القائمة",
+    "closeMenuLabel": "إغلاق القائمة"
+  },
+  "hero": {
+    "heading": "براندك المحلي يستاهل حضور رقمي يوصّلك للعميل الصح",
+    "lede": "PitStop فريق مصري بيشتغل مع البراندات الصغيرة والمتوسطة: من الموقع والهوية لحد الإعلانات والفيديو. شغل نضيف، مواعيد بنحترمها، ونتايج بتفرق في مبيعاتك.",
+    "primaryAction": "ابدأ مشروعك",
+    "secondaryAction": "أو ابعتلنا إيميل"
+  },
+  "lanes": {
+    "heading": "خدماتنا",
+    "items": [
+      {
+        "number": "01",
+        "title": "تصميم مواقع وسيستمز",
+        "summary": "مواقع بتشتغل كويس على الموبايل، وسيستمز مخصصة زي الحجز وإدارة الطلبات، على قد احتياج شغلك.",
+        "deliverables": [
+          "لاندينج بيدج",
+          "مواقع متعددة الصفحات",
+          "سيستمز مخصصة"
+        ]
+      },
+      {
+        "number": "02",
+        "title": "ديزاين وهوية بصرية",
+        "summary": "لوجو وألوان وخطوط تخلي الناس تعرف براندك في أي مكان، من السوشيال ميديا للمطبوعات.",
+        "deliverables": [
+          "هوية بصرية ولوجو",
+          "تصميم سوشيال ميديا",
+          "تصميم مطبوعات"
+        ]
+      },
+      {
+        "number": "03",
+        "title": "إعلانات ميتا",
+        "summary": "حملات على فيسبوك وإنستجرام بتوصل للناس المهتمة بمنتجك، وبنتابع نتايجها معاك.",
+        "deliverables": [
+          "إدارة حملات فيسبوك وإنستجرام"
+        ]
+      },
+      {
+        "number": "04",
+        "title": "فيديو وريلز",
+        "summary": "فيديوهات قصيرة لإنستجرام وفيسبوك وتيك توك بتعرّف الناس ببراندك في ثواني.",
+        "deliverables": [
+          "فيديوهات قصيرة وريلز"
+        ]
+      }
+    ]
+  },
+  "pitStop": {
+    "heading": "إزاي بنشتغل",
+    "markdownHeading": "إزاي بنشتغل (البيت ستوب)",
+    "lede": "في السباقات، البيت ستوب وقفة قصيرة بيتم فيها إصلاح أسرع ما يمكن والعودة للمضمار. مشروعك بيمشي بنفس الفكرة: أربع مراحل واضحة من أول التشخيص لحد الإطلاق.",
+    "stages": [
+      {
+        "title": "تشخيص",
+        "description": "صورة واضحة لبراندك: إيه اللي شغال، وإيه اللي ناقص، وفين الفرصة."
+      },
+      {
+        "title": "تخطيط",
+        "description": "بتعرف قبل ما نبدأ إيه اللي هيتعمل، وإيه اللي معناه نجاح."
+      },
+      {
+        "title": "تنفيذ",
+        "description": "بتشوف الشغل في كل خطوة، مش صندوق مقفول."
+      },
+      {
+        "title": "إطلاق",
+        "description": "مشروعك بيطلع للناس، وإحنا معاك لحد ما يستقر."
+      }
+    ]
+  },
+  "team": {
+    "heading": "الفريق",
+    "portfolioLabel": "الموقع الشخصي",
+    "instagramLabel": "إنستجرام",
+    "members": [
+      {
+        "id": "bassam",
+        "name": "بسام العربي",
+        "role": "مطور ويب"
+      },
+      {
+        "id": "mohamed",
+        "name": "محمد طارق",
+        "role": "متخصص إعلانات"
+      },
+      {
+        "id": "mahmoud",
+        "name": "محمود البلتاجي",
+        "role": "مصمم جرافيك"
+      }
+    ]
+  },
+  "contact": {
+    "heading": "عندك مشروع أو فكرة؟",
+    "lede": "قولّنا على مشروعك في كام سطر، وهنرد عليك في أقرب وقت.",
+    "markdownHeading": "التواصل",
+    "markdownLine": "عندك مشروع أو فكرة؟ ابعت برِيف من [نموذج التواصل على الموقع](https://pitstop-eg.github.io/#contact) أو مباشرة على <pitstop.agency.eg@gmail.com>.",
+    "directEmailPrefix": "أو ابعتلنا إيميل مباشرة على",
+    "form": {
+      "honeypotLabel": "متسيبش الخانة دي فاضية",
+      "nameLabel": "اسمك",
+      "phoneLabel": "رقم تليفونك",
+      "brandLabel": "اسم البراند",
+      "budgetLabel": "الميزانية",
+      "budgetPlaceholder": "10,000 – 15,000 EGP",
+      "optionalTag": "(اختياري)",
+      "emailLabel": "إيميلك",
+      "lanesLegend": "محتاج إيه؟ (اختار واحدة أو أكتر)",
+      "lanes": [
+        {
+          "value": "Web & Systems",
+          "label": "ويب وسيستمز",
+          "toolDescription": "The service you're interested in: Web & Systems."
+        },
+        {
+          "value": "Design",
+          "label": "ديزاين",
+          "toolDescription": "The service you're interested in: Design."
+        },
+        {
+          "value": "Ads",
+          "label": "إعلانات",
+          "toolDescription": "The service you're interested in: Ads."
+        },
+        {
+          "value": "Video",
+          "label": "فيديو",
+          "toolDescription": "The service you're interested in: Video."
+        },
+        {
+          "value": "Help me choose",
+          "label": "محتاج ترشيح من الفريق",
+          "toolDescription": "The service you're interested in: Not sure yet."
+        }
+      ],
+      "messageLabel": "رسالتك",
+      "submitLabel": "ابعت البرِيف",
+      "successMessage": "وصلنا برِيفك، وهنرد عليك قريب.",
+      "errorMessage": "ماحصلش إرسال. ابعتلنا على الإيميل:"
+    }
+  },
+  "footer": {
+    "socialAriaLabel": "حسابات السوشيال ميديا",
+    "facebookLabel": "بيت ستوب على فيسبوك",
+    "instagramLabel": "بيت ستوب على إنستجرام",
+    "tiktokLabel": "بيت ستوب على تيك توك",
+    "facebookShort": "فيسبوك",
+    "instagramShort": "إنستجرام",
+    "tiktokShort": "تيك توك",
+    "copyrightRights": "جميع الحقوق محفوظة",
+    "markdownRights": "كل الحقوق محفوظة."
+  },
+  "notFound": {
+    "title": "PitStop | الصفحة مش موجودة (404)",
+    "description": "الصفحة اللي بتدور عليها مش موجودة. ارجع للصفحة الرئيسية.",
+    "heading": "الصفحة دي مش على المضمار",
+    "lede": "الرابط غالبًا قديم أو فيه حرف غلط. ولا يهمك، ارجع للصفحة الرئيسية وكمّل من هناك.",
+    "backLabel": "ارجع للصفحة الرئيسية",
+    "emailLabel": "أو ابعتلنا إيميل"
+  }
+}

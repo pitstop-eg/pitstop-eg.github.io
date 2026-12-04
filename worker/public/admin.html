@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A0F15">
+<title>Brief Inbox · PitStop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #D81316;
+    --red-deep: #A11F1D;
+    --yellow: #FDBC07;
+    --asphalt: #0A0F15;
+    --asphalt-soft: #141C26;
+    --paper: #F1EEEB;
+    --track: #625D5E;
+    --rule: #D8D2CC;
+    --white: #FFFFFF;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  [hidden] { display: none !important; }
+
+  ::selection {
+    background: var(--yellow);
+    color: var(--asphalt);
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--asphalt);
+    font-family: Cairo, Tahoma, Arial, sans-serif;
+    font-size: 1rem;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; text-decoration: none; }
+
+  /* =====================
+     HEADER (ASPHALT)
+  ===================== */
+  .site-header {
+    background: var(--asphalt);
+    color: var(--paper);
+    border-bottom: 3px solid var(--red);
+  }
+
+  .nav-bar {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .nav-brand {
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: 0.04em;
+    color: var(--white);
+  }
+
+  .nav-brand .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: var(--red);
+    margin-inline-end: 8px;
+    vertical-align: middle;
+  }
+
+  .nav-sep {
+    color: var(--track);
+  }
+
+  .nav-current {
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--yellow);
+  }
+
+  .nav-actions {
+    margin-inline-start: auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .nav-link {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--paper);
+    opacity: 0.85;
+  }
+
+  .nav-link:hover {
+    color: var(--yellow);
+    opacity: 1;
+  }
+
+  /* =====================
+     MAIN
+  ===================== */
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+  }
+
+  h1 {
+    font-size: clamp(1.9rem, 4vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--asphalt);
+  }
+
+  .label {
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--track);
+  }
+
+  /* =====================
+     BUTTONS & INPUTS
+  ===================== */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    background: var(--red);
+    color: var(--white);
+    border: 0;
+    border-radius: 4px;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .btn:hover { background: var(--red-deep); }
+
+  .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    background: transparent;
+    color: var(--asphalt);
+    border: 2px solid var(--asphalt);
+    border-radius: 4px;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .btn-outline:not(:disabled):hover,
+  .btn-outline[aria-pressed="true"] {
+    background: var(--asphalt);
+    color: var(--paper);
+  }
+
+  .btn-outline:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .btn-danger:not(:disabled):hover {
+    background: var(--red);
+    border-color: var(--red);
+    color: var(--white);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 3px solid var(--red-deep);
+    outline-offset: 2px;
+  }
+
+  .site-header a:focus-visible,
+  .site-header button:focus-visible,
+  .dark-band a:focus-visible {
+    outline-color: var(--yellow);
+  }
+
+  /* =====================
+     STATUS NOTE
+  ===================== */
+  .note {
+    font-size: 1rem;
+    color: var(--track);
+    border-inline-start: 3px solid var(--red);
+    padding: 10px 14px;
+    background: var(--white);
+    margin-bottom: 24px;
+  }
+
+  .note.is-error {
+    color: var(--red-deep);
+    font-weight: 600;
+  }
+
+  /* =====================
+     LOGIN
+  ===================== */
+  .login {
+    max-width: 420px;
+    margin: 24px auto 0;
+    background: var(--white);
+    border-top: 3px solid var(--red);
+    padding: 32px 28px;
+  }
+
+  .badge {
+    display: inline-block;
+    background: var(--asphalt);
+    color: var(--yellow);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    margin-bottom: 14px;
+  }
+
+  .login h1 {
+    margin-bottom: 20px;
+  }
+
+  .login form {
+    display: grid;
+    gap: 12px;
+  }
+
+  .form-label {
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--asphalt);
+  }
+
+  .form-input {
+    width: 100%;
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 10px 14px;
+    border: 2px solid var(--asphalt);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--asphalt);
+  }
+
+  .login .btn {
+    width: 100%;
+    margin-top: 4px;
+  }
+
+  .login .note {
+    margin-top: 8px;
+    margin-bottom: 0;
+  }
+
+  /* =====================
+     INBOX LIST
+  ===================== */
+  .inbox-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .list {
+    list-style: none;
+    border-top: 2px solid var(--asphalt);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+    padding: 18px 14px;
+    border-bottom: 1px solid var(--rule);
+    border-top: 3px solid transparent;
+    background: var(--paper);
+    transition: background-color 0.15s ease, border-top-color 0.15s ease;
+  }
+
+  .row:hover {
+    background: var(--white);
+    border-top-color: var(--red);
+  }
+
+  .row.unread {
+    background: var(--white);
+  }
+
+  .row-dot {
+    width: 10px;
+    height: 10px;
+    margin-top: 10px;
+    background: var(--red);
+    border-radius: 2px;
+  }
+
+  .row:not(.unread) .row-dot {
+    visibility: hidden;
+  }
+
+  .row-body {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+  }
+
+  .row-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .row-brand {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--asphalt);
+    overflow-wrap: anywhere;
+  }
+
+  .row.unread .row-brand {
+    color: var(--red);
+  }
+
+  .row-lanes {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--track);
+  }
+
+  .row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 0.95rem;
+    color: var(--track);
+  }
+
+  .row-lang {
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--asphalt);
+  }
+
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  /* =====================
+     DETAIL VIEW
+  ===================== */
+  .back {
+    margin-bottom: 20px;
+  }
+
+  .detail-title {
+    margin-bottom: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .detail-card {
+    background: var(--white);
+    border: 2px solid var(--asphalt);
+  }
+
+  .card-head {
+    background: var(--asphalt);
+    color: var(--paper);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .card-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-dot {
+    width: 9px;
+    height: 9px;
+    background: var(--yellow);
+    border-radius: 2px;
+  }
+
+  .card-state:not(.is-unread) .card-dot {
+    display: none;
+  }
+
+  .card-state.is-unread {
+    color: var(--yellow);
+  }
+
+  .detail-body {
+    padding: 24px 24px 28px;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 16px 24px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--rule);
+  }
+
+  .meta-item dt {
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--track);
+  }
+
+  .meta-item dd {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--asphalt);
+    overflow-wrap: anywhere;
+  }
+
+  .meta-item a {
+    color: var(--red-deep);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .brief-message {
+    margin-top: 20px;
+    font-size: 1.05rem;
+    line-height: 1.85;
+    max-width: 65ch;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 28px;
+  }
+
+  @media (max-width: 520px) {
+    main { padding: 28px 16px 56px; }
+    .detail-body { padding: 18px; }
+    .login { padding: 24px 18px; }
+    .actions { flex-direction: column; align-items: stretch; }
+  }
+</style>
+</head>
+<body>
+<header class="site-header dark-band">
+  <div class="nav-bar">
+    <a class="nav-brand" href="/admin"><span class="dot" aria-hidden="true"></span>PITSTOP</a>
+    <span class="nav-sep" aria-hidden="true">/</span>
+    <span class="nav-current">Brief Inbox</span>
+    <div class="nav-actions">
+      <a class="nav-link" href="https://pitstop-eg.github.io/" target="_blank" rel="noopener noreferrer">Site</a>
+      <button id="logout" class="btn" type="button" hidden>Log out</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <p id="status" class="note" role="status" aria-live="polite" hidden></p>
+
+  <section id="login-view" class="login" hidden>
+    <p class="badge">Pit Crew Only</p>
+    <h1>Sign in</h1>
+    <form id="login-form">
+      <label class="form-label" for="password">Password</label>
+      <input class="form-input" id="password" name="password" type="password" autocomplete="current-password" required>
+      <button class="btn" type="submit">Enter</button>
+      <p id="login-error" class="note is-error" role="alert" hidden></p>
+    </form>
+  </section>
+
+  <section id="inbox-view" hidden>
+    <div class="inbox-head">
+      <h1>Brief Inbox</h1>
+      <p id="count" class="label"></p>
+    </div>
+    <div class="filters" role="group" aria-label="Filter briefs">
+      <button class="btn-outline" type="button" data-filter="all" aria-pressed="true">All</button>
+      <button class="btn-outline" type="button" data-filter="unread" aria-pressed="false">Unread</button>
+      <button class="btn-outline" type="button" data-filter="read" aria-pressed="false">Read</button>
+    </div>
+    <ul id="list" class="list"></ul>
+    <p id="empty" class="note" hidden>No briefs yet.</p>
+    <nav id="pagination" class="pagination" aria-label="Pagination">
+      <button id="prev-page" class="btn-outline" type="button" disabled>Previous</button>
+      <p id="page-label" class="label" aria-live="polite"></p>
+      <button id="next-page" class="btn-outline" type="button" disabled>Next</button>
+    </nav>
+  </section>
+
+  <section id="detail-view" hidden>
+    <button id="back" class="btn-outline back" type="button">&larr; Brief Inbox</button>
+    <h1 id="detail-brand" class="detail-title" dir="auto"></h1>
+    <article class="detail-card">
+      <header class="card-head dark-band">
+        <span id="detail-state" class="card-state">
+          <span class="card-dot" aria-hidden="true"></span>
+          <span id="detail-state-label">Unread</span>
+        </span>
+        <time id="detail-date"></time>
+      </header>
+      <div class="detail-body">
+        <dl class="detail-grid">
+          <div class="meta-item">
+            <dt>Name</dt>
+            <dd id="detail-name" dir="auto"></dd>
+          </div>
+          <div class="meta-item">
+            <dt>Phone</dt>
+            <dd><a id="detail-phone" dir="ltr"></a></dd>
+          </div>
+          <div class="meta-item">
+            <dt>Lanes</dt>
+            <dd id="detail-lanes"></dd>
+          </div>
+          <div class="meta-item" id="detail-budget-wrap">
+            <dt>Budget</dt>
+            <dd id="detail-budget" dir="auto"></dd>
+          </div>
+          <div class="meta-item" id="detail-email-wrap">
+            <dt>Email</dt>
+            <dd><a id="detail-email" dir="ltr"></a></dd>
+          </div>
+          <div class="meta-item">
+            <dt>Page</dt>
+            <dd id="detail-page"></dd>
+          </div>
+        </dl>
+        <div id="detail-message" class="brief-message" dir="auto"></div>
+        <div class="actions">
+          <a id="call-btn" class="btn">Call</a>
+          <a id="reply-btn" class="btn-outline">Email</a>
+          <button id="toggle-read" class="btn-outline" type="button">Mark read</button>
+          <button id="delete" class="btn-outline btn-danger" type="button">Delete</button>
+        </div>
+      </div>
+    </article>
+  </section>
+</main>
+
+<script>
+  var views = {
+    login: document.getElementById("login-view"),
+    inbox: document.getElementById("inbox-view"),
+    detail: document.getElementById("detail-view"),
+  };
+  var logoutButton = document.getElementById("logout");
+  var loginError = document.getElementById("login-error");
+  var statusLine = document.getElementById("status");
+  var filter = "all";
+  var page = 1;
+  var pendingLoads = 0;
+  var openItem = null;
+
+  function setStatus(message, isError) {
+    statusLine.textContent = message || "";
+    statusLine.classList.toggle("is-error", Boolean(isError));
+    statusLine.hidden = !message;
+  }
+
+  function show(name) {
+    Object.keys(views).forEach(function (key) { views[key].hidden = key !== name; });
+    logoutButton.hidden = name === "login";
+  }
+
+  function formatDate(value) {
+    var date = new Date(value);
+    return isNaN(date) ? value : date.toLocaleString();
+  }
+
+  function currentBriefId() {
+    return new URLSearchParams(location.search).get("brief");
+  }
+
+  function api(path, options) {
+    return fetch(path, Object.assign({ credentials: "same-origin" }, options)).then(function (res) {
+      if (res.status === 401) {
+        show("login");
+        throw new Error("unauthorized");
+      }
+      if (!res.ok) throw new Error("request failed");
+      return res.json();
+    });
+  }
+
+  function send(method, path, body) {
+    return api(path, {
+      method: method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    });
+  }
+
+  function reportLoadFailure(err) {
+    if (err && err.message === "unauthorized") return;
+    setStatus("Could not load briefs. Check your connection and try again.", true);
+  }
+
+  function renderList(briefs, payload) {
+    var list = document.getElementById("list");
+    list.replaceChildren();
+    document.getElementById("empty").hidden = briefs.length > 0;
+    document.getElementById("empty").textContent = filter === "all" ? "No briefs yet." : "No " + filter + " briefs.";
+    document.getElementById("count").textContent = payload.total === 0
+      ? "0 briefs"
+      : briefs.length + " of " + payload.total + (payload.total === 1 ? " brief" : " briefs");
+
+    document.getElementById("prev-page").disabled = payload.page <= 1;
+    document.getElementById("next-page").disabled = payload.page >= payload.totalPages;
+    document.getElementById("page-label").textContent = "Page " + payload.page + " of " + payload.totalPages;
+
+    briefs.forEach(function (item) {
+      var link = document.createElement("a");
+      link.className = "row" + (item.is_read ? "" : " unread");
+      link.href = "?brief=" + encodeURIComponent(item.id);
+      link.addEventListener("click", function (event) {
+        event.preventDefault();
+        openBrief(item.id, true).catch(function () {});
+      });
+
+      var dot = document.createElement("span");
+      dot.className = "row-dot";
+      dot.setAttribute("role", "img");
+      dot.setAttribute("aria-label", item.is_read ? "Read" : "Unread");
+
+      var body = document.createElement("span");
+      body.className = "row-body";
+
+      var top = document.createElement("span");
+      top.className = "row-top";
+
+      var brand = document.createElement("span");
+      brand.className = "row-brand";
+      brand.setAttribute("dir", "auto");
+      brand.textContent = item.brand;
+
+      var lanes = document.createElement("span");
+      lanes.className = "row-lanes";
+      lanes.textContent = item.lanes;
+
+      top.append(brand, lanes);
+
+      var meta = document.createElement("span");
+      meta.className = "row-meta";
+
+      var sender = document.createElement("span");
+      sender.setAttribute("dir", "auto");
+      sender.textContent = item.name;
+
+      var phone = document.createElement("span");
+      phone.setAttribute("dir", "ltr");
+      phone.textContent = item.phone;
+
+      var lang = document.createElement("span");
+      lang.className = "row-lang";
+      lang.textContent = item.page === "/en" ? "EN" : "AR";
+
+      var date = document.createElement("time");
+      date.dateTime = item.created_at;
+      date.textContent = formatDate(item.created_at);
+
+      meta.append(sender, phone, lang, date);
+      body.append(top, meta);
+      link.append(dot, body);
+
+      var row = document.createElement("li");
+      row.append(link);
+      list.append(row);
+    });
+  }
+
+  function loadInbox() {
+    var requested = filter;
+    var requestedPage = page;
+    pendingLoads += 1;
+    return api("/admin/api/briefs?filter=" + encodeURIComponent(filter) + "&page=" + requestedPage)
+      .then(function (data) {
+        if (requested !== filter || requestedPage !== page) return;
+        page = data.page;
+        renderList(data.briefs, data);
+        setStatus("");
+        show("inbox");
+      })
+      .finally(function () { pendingLoads -= 1; });
+  }
+
+  function loadOrReport() {
+    return loadInbox().catch(reportLoadFailure);
+  }
+
+  function setFilter(next) {
+    filter = next;
+    page = 1;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-filter]"), function (button) {
+      button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
+    });
+    loadOrReport();
+  }
+
+  function setPage(next) {
+    if (pendingLoads > 0) return;
+    page = next;
+    loadOrReport();
+  }
+
+  function renderReadState() {
+    var unread = !openItem.is_read;
+    var state = document.getElementById("detail-state");
+    state.classList.toggle("is-unread", unread);
+    document.getElementById("detail-state-label").textContent = unread ? "Unread" : "Read";
+    document.getElementById("toggle-read").textContent = unread ? "Mark read" : "Mark unread";
+  }
+
+  function openBrief(id, push) {
+    return api("/admin/api/briefs/" + encodeURIComponent(id)).then(function (data) {
+      var item = data.brief;
+      openItem = item;
+
+      document.getElementById("detail-brand").textContent = item.brand;
+      var dateEl = document.getElementById("detail-date");
+      dateEl.dateTime = item.created_at;
+      dateEl.textContent = formatDate(item.created_at);
+
+      document.getElementById("detail-name").textContent = item.name;
+      document.getElementById("detail-lanes").textContent = item.lanes;
+      document.getElementById("detail-page").textContent = item.page === "/en" ? "English (/en)" : "Arabic (/ar)";
+
+      var phoneEl = document.getElementById("detail-phone");
+      var callEl = document.getElementById("call-btn");
+      var telHref = "tel:" + item.phone.replace(/[^\d+]/g, "");
+      phoneEl.textContent = item.phone;
+      phoneEl.href = telHref;
+      callEl.href = telHref;
+
+      var budgetWrap = document.getElementById("detail-budget-wrap");
+      var budgetEl = document.getElementById("detail-budget");
+      if (item.budget) {
+        budgetEl.textContent = item.budget;
+        budgetWrap.hidden = false;
+      } else {
+        budgetWrap.hidden = true;
+      }
+
+      var emailWrap = document.getElementById("detail-email-wrap");
+      var emailEl = document.getElementById("detail-email");
+      var replyEl = document.getElementById("reply-btn");
+      if (item.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item.email)) {
+        emailEl.textContent = item.email;
+        emailEl.href = "mailto:" + item.email;
+        replyEl.href = "mailto:" + item.email + "?subject=" + encodeURIComponent("Re: PitStop brief — " + item.brand);
+        emailWrap.hidden = false;
+        replyEl.hidden = false;
+      } else {
+        emailWrap.hidden = true;
+        replyEl.hidden = true;
+      }
+
+      document.getElementById("detail-message").textContent = item.message;
+      renderReadState();
+      setStatus("");
+      show("detail");
+      if (push) history.pushState(null, "", "?brief=" + encodeURIComponent(id));
+    });
+  }
+
+  function toggleRead() {
+    var next = !openItem.is_read;
+    return send("POST", "/admin/api/briefs/" + encodeURIComponent(openItem.id) + "/read", { is_read: next })
+      .then(function () {
+        openItem.is_read = next;
+        renderReadState();
+        setStatus("");
+      });
+  }
+
+  function deleteBrief() {
+    if (!confirm("Delete this brief? This cannot be undone.")) return Promise.resolve();
+    return send("DELETE", "/admin/api/briefs/" + encodeURIComponent(openItem.id)).then(function () {
+      openItem = null;
+      return backToInbox();
+    });
+  }
+
+  function backToInbox() {
+    history.replaceState(null, "", location.pathname);
+    return loadInbox();
+  }
+
+  document.getElementById("login-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    loginError.hidden = true;
+    fetch("/admin/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: document.getElementById("password").value }),
+    })
+      .then(function (res) {
+        if (res.ok) {
+          document.getElementById("password").value = "";
+          var id = currentBriefId();
+          return id ? openBrief(id, false) : loadInbox();
+        }
+        return res.json().then(function (body) {
+          loginError.textContent = body.error || "Could not sign in.";
+          loginError.hidden = false;
+        });
+      })
+      .catch(function () {
+        loginError.textContent = "Could not reach the server.";
+        loginError.hidden = false;
+      });
+  });
+
+  logoutButton.addEventListener("click", function () {
+    fetch("/admin/api/logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    }).finally(function () {
+      location.replace(location.pathname);
+    });
+  });
+
+  document.getElementById("back").addEventListener("click", backToInbox);
+  document.getElementById("prev-page").addEventListener("click", function () { setPage(page - 1); });
+  document.getElementById("next-page").addEventListener("click", function () { setPage(page + 1); });
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-filter]"), function (button) {
+    button.addEventListener("click", function () { setFilter(button.dataset.filter); });
+  });
+
+  document.getElementById("toggle-read").addEventListener("click", function () {
+    toggleRead().catch(function () { setStatus("Could not update this brief. Try again.", true); });
+  });
+
+  document.getElementById("delete").addEventListener("click", function () {
+    deleteBrief().catch(function () { setStatus("Could not delete this brief. Try again.", true); });
+  });
+
+  window.addEventListener("popstate", function () {
+    var id = currentBriefId();
+    if (id) openBrief(id, false).catch(function () { loadInbox().catch(reportLoadFailure); });
+    else loadInbox().catch(reportLoadFailure);
+  });
+
+  function loadInitial() {
+    var id = currentBriefId();
+    setStatus("Loading\u2026");
+
+    function fallback(err) {
+      if (err && err.message === "unauthorized") { setStatus(""); return; }
+      setStatus("Could not reach the server. Check your connection and reload.", true);
+      show("login");
+    }
+
+    if (!id) return loadInbox().catch(fallback);
+    return openBrief(id, false).catch(function (err) {
+      if (err && err.message === "unauthorized") { setStatus(""); return; }
+      return loadInbox().catch(fallback);
+    });
+  }
+
+  loadInitial();
+</script>
+</body>
+</html>

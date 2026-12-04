@@ -1,0 +1,7 @@
+# Headers for the static admin shell. `_headers` only applies to asset
+# responses, so anything the Worker returns must set its own headers.
+/admin
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'

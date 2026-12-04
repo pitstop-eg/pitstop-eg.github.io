@@ -1,0 +1,659 @@
+media:
+  - name: team
+    label: Team Photos
+    input: assets/team
+    output: assets/team
+    categories: [image]
+  - name: brand
+    label: Brand & Meta Assets
+    input: assets
+    output: assets
+    categories: [image]
+
+content:
+  - name: site
+    label: Shared Settings
+    type: file
+    path: _data/site.json
+    fields:
+      - name: name
+        label: Brand Name
+        type: string
+        required: true
+      - name: url
+        label: Site URL
+        type: string
+        required: true
+      - name: email
+        label: Contact Email
+        type: string
+        required: true
+      - name: logo
+        label: Logo
+        type: image
+        options:
+          media: brand
+      - name: ogImage
+        label: Social Preview Image
+        type: image
+        options:
+          media: brand
+      - name: social
+        label: Social Links
+        type: object
+        fields:
+          - name: facebook
+            label: Facebook URL
+            type: string
+          - name: instagram
+            label: Instagram URL
+            type: string
+          - name: tiktok
+            label: TikTok URL
+            type: string
+      - name: team
+        label: Team Photos & Links
+        type: object
+        fields:
+          - name: bassam
+            label: Bassam Alaraby
+            type: object
+            fields:
+              - name: photo
+                label: Photo
+                type: image
+                options:
+                  media: team
+              - name: website
+                label: Portfolio URL
+                type: string
+              - name: instagram
+                label: Instagram URL
+                type: string
+          - name: mohamed
+            label: Mohamed Tarek
+            type: object
+            fields:
+              - name: photo
+                label: Photo
+                type: image
+                options:
+                  media: team
+              - name: instagram
+                label: Instagram URL
+                type: string
+          - name: mahmoud
+            label: Mahmoud Elbeltagy
+            type: object
+            fields:
+              - name: photo
+                label: Photo
+                type: image
+                options:
+                  media: team
+              - name: instagram
+                label: Instagram URL
+                type: string
+
+  - name: ar
+    label: Arabic Page (/)
+    type: file
+    path: _data/ar.json
+    fields:
+      - name: meta
+        label: SEO & Metadata
+        type: object
+        fields:
+          - name: title
+            label: Page Title
+            type: string
+            required: true
+          - name: description
+            label: Meta Description
+            type: text
+            required: true
+          - name: ogImageAlt
+            label: Social Preview Alt Text
+            type: string
+          - name: themeColor
+            label: Theme Color
+            type: string
+      - name: nav
+        label: Navigation
+        type: object
+        fields:
+          - name: mainAriaLabel
+            label: Main Nav ARIA Label
+            type: string
+          - name: lanes
+            label: Services Link Label
+            type: string
+          - name: pitStop
+            label: The Pit Stop Link Label
+            type: string
+          - name: team
+            label: Team Link Label
+            type: string
+          - name: cta
+            label: Header Button Label
+            type: string
+          - name: langSwitchLabel
+            label: Language Switch Label
+            type: string
+          - name: openMenuLabel
+            label: Open Menu ARIA Label
+            type: string
+          - name: closeMenuLabel
+            label: Close Menu ARIA Label
+            type: string
+      - name: hero
+        label: Hero
+        type: object
+        fields:
+          - name: heading
+            label: Headline
+            type: string
+            required: true
+          - name: lede
+            label: Lede
+            type: text
+            required: true
+          - name: primaryAction
+            label: Primary Button Label
+            type: string
+          - name: secondaryAction
+            label: Email Link Label
+            type: string
+      - name: lanes
+        label: Lanes (Services)
+        type: object
+        fields:
+          - name: heading
+            label: Section Heading
+            type: string
+          - name: items
+            label: Lanes
+            type: object
+            list: true
+            fields:
+              - name: number
+                label: Number
+                type: string
+              - name: title
+                label: Title
+                type: string
+              - name: summary
+                label: Summary
+                type: text
+              - name: deliverables
+                label: Deliverables
+                type: string
+                list: true
+      - name: pitStop
+        label: The Pit Stop (Process)
+        type: object
+        fields:
+          - name: heading
+            label: Section Heading
+            type: string
+          - name: markdownHeading
+            label: Markdown Mirror Heading
+            type: string
+          - name: lede
+            label: Intro Text
+            type: text
+          - name: stages
+            label: Stages
+            type: object
+            list: true
+            fields:
+              - name: title
+                label: Stage Title
+                type: string
+              - name: description
+                label: Description
+                type: text
+      - name: team
+        label: Team
+        type: object
+        fields:
+          - name: heading
+            label: Section Heading
+            type: string
+          - name: portfolioLabel
+            label: Portfolio Link Label
+            type: string
+          - name: instagramLabel
+            label: Instagram Link Label
+            type: string
+          - name: members
+            label: Team Members
+            type: object
+            list: true
+            fields:
+              - name: id
+                label: Member ID (bassam, mohamed, mahmoud)
+                type: string
+                required: true
+              - name: name
+                label: Name
+                type: string
+                required: true
+              - name: role
+                label: Role
+                type: string
+                required: true
+      - name: contact
+        label: Contact & Brief Form
+        type: object
+        fields:
+          - name: heading
+            label: Section Heading
+            type: string
+          - name: lede
+            label: Intro Text
+            type: text
+          - name: markdownHeading
+            label: Markdown Mirror Heading
+            type: string
+          - name: markdownLine
+            label: Markdown Mirror Contact Line
+            type: text
+          - name: directEmailPrefix
+            label: Direct Email Prefix
+            type: string
+          - name: form
+            label: Form Labels & Messages
+            type: object
+            fields:
+              - name: honeypotLabel
+                label: Honeypot Label
+                type: string
+              - name: nameLabel
+                label: Name Label
+                type: string
+              - name: phoneLabel
+                label: Phone Label
+                type: string
+              - name: brandLabel
+                label: Brand Label
+                type: string
+              - name: budgetLabel
+                label: Budget Label
+                type: string
+              - name: budgetPlaceholder
+                label: Budget Placeholder
+                type: string
+              - name: optionalTag
+                label: Optional Suffix
+                type: string
+              - name: emailLabel
+                label: Email Label
+                type: string
+              - name: lanesLegend
+                label: Lanes Legend
+                type: string
+              - name: lanes
+                label: Lane Options
+                type: object
+                list: true
+                fields:
+                  - name: value
+                    label: Canonical Value (English)
+                    type: string
+                    required: true
+                  - name: label
+                    label: Display Label
+                    type: string
+                    required: true
+                  - name: toolDescription
+                    label: WebMCP Description
+                    type: string
+              - name: messageLabel
+                label: Message Label
+                type: string
+              - name: submitLabel
+                label: Submit Button Label
+                type: string
+              - name: successMessage
+                label: Success Message
+                type: string
+              - name: errorMessage
+                label: Error Message
+                type: string
+      - name: footer
+        label: Footer
+        type: object
+        fields:
+          - name: socialAriaLabel
+            label: Social Nav ARIA Label
+            type: string
+          - name: facebookLabel
+            label: Facebook ARIA Label
+            type: string
+          - name: instagramLabel
+            label: Instagram ARIA Label
+            type: string
+          - name: tiktokLabel
+            label: TikTok ARIA Label
+            type: string
+          - name: facebookShort
+            label: Markdown Facebook Label
+            type: string
+          - name: instagramShort
+            label: Markdown Instagram Label
+            type: string
+          - name: tiktokShort
+            label: Markdown TikTok Label
+            type: string
+          - name: copyrightRights
+            label: Copyright Text
+            type: string
+          - name: markdownRights
+            label: Markdown Copyright Text
+            type: string
+      - name: notFound
+        label: 404 Copy
+        type: object
+        fields:
+          - name: title
+            label: Page Title
+            type: string
+          - name: description
+            label: Meta Description
+            type: text
+          - name: heading
+            label: Heading
+            type: string
+          - name: lede
+            label: Message
+            type: text
+          - name: backLabel
+            label: Back Button Label
+            type: string
+          - name: emailLabel
+            label: Email Link Label
+            type: string
+
+  - name: en
+    label: English Page (/en/)
+    type: file
+    path: _data/en.json
+    fields:
+      - name: meta
+        label: SEO & Metadata
+        type: object
+        fields:
+          - name: title
+            label: Page Title
+            type: string
+            required: true
+          - name: description
+            label: Meta Description
+            type: text
+            required: true
+          - name: ogImageAlt
+            label: Social Preview Alt Text
+            type: string
+          - name: themeColor
+            label: Theme Color
+            type: string
+      - name: nav
+        label: Navigation
+        type: object
+        fields:
+          - name: mainAriaLabel
+            label: Main Nav ARIA Label
+            type: string
+          - name: lanes
+            label: Services Link Label
+            type: string
+          - name: pitStop
+            label: The Pit Stop Link Label
+            type: string
+          - name: team
+            label: Team Link Label
+            type: string
+          - name: cta
+            label: Header Button Label
+            type: string
+          - name: langSwitchLabel
+            label: Language Switch Label
+            type: string
+          - name: openMenuLabel
+            label: Open Menu ARIA Label
+            type: string
+          - name: closeMenuLabel
+            label: Close Menu ARIA Label
+            type: string
+      - name: hero
+        label: Hero
+        type: object
+        fields:
+          - name: heading
+            label: Headline
+            type: string
+            required: true
+          - name: lede
+            label: Lede
+            type: text
+            required: true
+          - name: primaryAction
+            label: Primary Button Label
+            type: string
+          - name: secondaryAction
+            label: Email Link Label
+            type: string
+      - name: lanes
+        label: Lanes (Services)
+        type: object
+        fields:
+          - name: heading
+            label: Section Heading
+            type: string
+          - name: items
+            label: Lanes
+            type: object
+            list: true
+            fields:
+              - name: number
+                label: Number
+                type: string
+              - name: title
+                label: Title
+                type: string
+              - name: summary
+                label: Summary
+                type: text
+              - name: deliverables
+                label: Deliverables
+                type: string
+                list: true
+      - name: pitStop
+        label: The Pit Stop (Process)
+        type: object
+        fields:
+          - name: heading
+            label: Section Heading
+            type: string
+          - name: markdownHeading
+            label: Markdown Mirror Heading
+            type: string
+          - name: lede
+            label: Intro Text
+            type: text
+          - name: stages
+            label: Stages
+            type: object
+            list: true
+            fields:
+              - name: title
+                label: Stage Title
+                type: string
+              - name: description
+                label: Description
+                type: text
+      - name: team
+        label: Team
+        type: object
+        fields:
+          - name: heading
+            label: Section Heading
+            type: string
+          - name: markdownHeading
+            label: Markdown Mirror Heading
+            type: string
+          - name: portfolioLabel
+            label: Portfolio Link Label
+            type: string
+          - name: instagramLabel
+            label: Instagram Link Label
+            type: string
+          - name: members
+            label: Team Members
+            type: object
+            list: true
+            fields:
+              - name: id
+                label: Member ID (bassam, mohamed, mahmoud)
+                type: string
+                required: true
+              - name: name
+                label: Name
+                type: string
+                required: true
+              - name: role
+                label: Role
+                type: string
+                required: true
+      - name: contact
+        label: Contact & Brief Form
+        type: object
+        fields:
+          - name: heading
+            label: Section Heading
+            type: string
+          - name: lede
+            label: Intro Text
+            type: text
+          - name: markdownHeading
+            label: Markdown Mirror Heading
+            type: string
+          - name: markdownLine
+            label: Markdown Mirror Contact Line
+            type: text
+          - name: directEmailPrefix
+            label: Direct Email Prefix
+            type: string
+          - name: form
+            label: Form Labels & Messages
+            type: object
+            fields:
+              - name: honeypotLabel
+                label: Honeypot Label
+                type: string
+              - name: nameLabel
+                label: Name Label
+                type: string
+              - name: phoneLabel
+                label: Phone Label
+                type: string
+              - name: brandLabel
+                label: Brand Label
+                type: string
+              - name: budgetLabel
+                label: Budget Label
+                type: string
+              - name: budgetPlaceholder
+                label: Budget Placeholder
+                type: string
+              - name: optionalTag
+                label: Optional Suffix
+                type: string
+              - name: emailLabel
+                label: Email Label
+                type: string
+              - name: lanesLegend
+                label: Lanes Legend
+                type: string
+              - name: lanes
+                label: Lane Options
+                type: object
+                list: true
+                fields:
+                  - name: value
+                    label: Canonical Value (English)
+                    type: string
+                    required: true
+                  - name: label
+                    label: Display Label
+                    type: string
+                    required: true
+                  - name: toolDescription
+                    label: WebMCP Description
+                    type: string
+              - name: messageLabel
+                label: Message Label
+                type: string
+              - name: submitLabel
+                label: Submit Button Label
+                type: string
+              - name: successMessage
+                label: Success Message
+                type: string
+              - name: errorMessage
+                label: Error Message
+                type: string
+      - name: footer
+        label: Footer
+        type: object
+        fields:
+          - name: socialAriaLabel
+            label: Social Nav ARIA Label
+            type: string
+          - name: facebookLabel
+            label: Facebook ARIA Label
+            type: string
+          - name: instagramLabel
+            label: Instagram ARIA Label
+            type: string
+          - name: tiktokLabel
+            label: TikTok ARIA Label
+            type: string
+          - name: facebookShort
+            label: Markdown Facebook Label
+            type: string
+          - name: instagramShort
+            label: Markdown Instagram Label
+            type: string
+          - name: tiktokShort
+            label: Markdown TikTok Label
+            type: string
+          - name: copyrightRights
+            label: Copyright Text
+            type: string
+          - name: markdownRights
+            label: Markdown Copyright Text
+            type: string
+      - name: notFound
+        label: 404 Copy
+        type: object
+        fields:
+          - name: title
+            label: Page Title
+            type: string
+          - name: description
+            label: Meta Description
+            type: text
+          - name: heading
+            label: Heading
+            type: string
+          - name: lede
+            label: Message
+            type: text
+          - name: backLabel
+            label: Back Button Label
+            type: string
+          - name: emailLabel
+            label: Email Link Label
+            type: string

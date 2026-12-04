@@ -1,0 +1,16 @@
+{
+  "name": "pitstop-site",
+  "version": "1.0.0",
+  "description": "PitStop bilingual agency landing page (Eleventy) and brief inbox backend (Cloudflare Worker).",
+  "private": true,
+  "scripts": {
+    "build": "eleventy",
+    "dev": "eleventy --serve",
+    "test": "npm run build && node --test \"test/**/*.test.mjs\"",
+    "test:worker": "node --test \"test/worker.test.mjs\""
+  },
+  "devDependencies": {
+    "@11ty/eleventy": "^3.1.7",
+    "html-validate": "^11.17.0"
+  }
+}

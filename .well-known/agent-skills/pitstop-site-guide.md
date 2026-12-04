@@ -21,7 +21,7 @@ Four stages: Diagnose → Plan → Build → Launch. Clients see the work at eve
 
 ## Submitting a project brief
 
-- Preferred: the contact form at https://pitstop-eg.github.io/en/#contact (fields: name, phone, email, brand name, service, budget, message). It posts to Web3Forms and the team replies by phone or email.
+- Preferred: the contact form at https://pitstop-eg.github.io/en/#contact (fields: name, phone, email, brand name, service, budget, message). It submits to our brief inbox and the team replies by phone or email.
 - Or email directly: pitstop.agency.eg@gmail.com
 
 ## Social

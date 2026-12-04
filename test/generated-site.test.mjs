@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { HtmlValidate } from "html-validate";
+
+const root = new URL("../", import.meta.url);
+const site = new URL("../_site/", import.meta.url);
+const read = (file) => readFileSync(new URL(file, site), "utf8");
+const exists = (file) => existsSync(new URL(file, site));
+
+const generatedPages = () =>
+  readdirSync(site, { recursive: true }).filter((entry) => entry.endsWith(".html")).sort();
+
+const localRefs = (html) =>
+  [...html.matchAll(/(?:href|src)="([^"]*)"/g)]
+    .map((match) => match[1])
+    .filter((url) => url && !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(url));
+
+const resolveRef = (page, url) => {
+  const ref = url.split(/[?#]/)[0];
+  if (!ref) return page;
+  const base = ref.startsWith("/") ? ref.slice(1) : path.posix.join(path.posix.dirname(page), ref);
+  const target = ref.endsWith("/") ? `${base}index.html` : path.posix.normalize(base);
+  return target.replace(/^\.\//, "");
+};
+
+const htmlValidate = new HtmlValidate({
+  extends: ["html-validate:recommended"],
+  rules: {
+    "heading-level": "off",
+    "hidden-focusable": "off",
+    "no-inline-style": "off",
+    "no-raw-characters": "off",
+    "no-trailing-whitespace": "off",
+    "require-sri": "off",
+    "void-style": "off",
+    "attribute-boolean-style": "off",
+    "attribute-empty-style": "off",
+    "form-dup-name": "off",
+    "no-redundant-role": "off",
+  },
+});
+
+test("build outputs both languages, markdown mirrors, 404, sitemap, and discovery files", () => {
+  for (const file of [
+    "index.html",
+    "en/index.html",
+    "index.md",
+    "en/index.md",
+    "404.html",
+    "sitemap.xml",
+    "robots.txt",
+    "site.webmanifest",
+    "style.css",
+    "assets/js/form.js",
+    "assets/js/menu.js",
+    ".well-known/ai-catalog.json",
+    ".well-known/agent-skills/index.json",
+    ".well-known/agent-skills/pitstop-site-guide.md",
+  ]) {
+    assert.ok(exists(file), `missing ${file} in _site`);
+  }
+});
+
+test("every local href/src in every generated page resolves", () => {
+  const pages = generatedPages();
+  assert.ok(pages.length >= 3, "expected Arabic, English, and 404 HTML pages");
+
+  for (const page of pages) {
+    for (const url of localRefs(read(page))) {
+      const target = resolveRef(page, url);
+      assert.ok(exists(target), `${page} references missing ${url}`);
+    }
+  }
+});
+
+test("generated HTML is well-formed", async () => {
+  for (const page of generatedPages()) {
+    const report = await htmlValidate.validateString(read(page), page);
+    const messages = report.results.flatMap((result) => result.messages);
+    assert.ok(
+      report.valid,
+      `${page} is not well-formed:\n${messages.map((m) => `  ${m.ruleId}: ${m.message}`).join("\n")}`,
+    );
+  }
+});
+
+test("structured data parses on every page that has it", () => {
+  for (const page of generatedPages()) {
+    const blocks = [...read(page).matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+    for (const [, json] of blocks) {
+      assert.doesNotThrow(() => JSON.parse(json), `${page} has unparsable JSON-LD`);
+    }
+  }
+});
+
+test("both language pages preserve section IDs and hreflang links", () => {
+  for (const page of ["index.html", "en/index.html"]) {
+    const html = read(page);
+    for (const id of ["lanes", "pit-stop", "team", "contact"]) {
+      assert.match(html, new RegExp(`id="${id}"`), `${page} is missing #${id}`);
+    }
+    assert.match(html, /hreflang="ar" href="https:\/\/pitstop-eg\.github\.io\/"/);
+    assert.match(html, /hreflang="en" href="https:\/\/pitstop-eg\.github\.io\/en\/"/);
+  }
+});
+
+test("sitemap lists Arabic and English homepages and excludes 404", () => {
+  const sitemap = read("sitemap.xml");
+  assert.match(sitemap, /<loc>https:\/\/pitstop-eg\.github\.io\/<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/pitstop-eg\.github\.io\/en\/<\/loc>/);
+  assert.doesNotMatch(sitemap, /404\.html/);
+});
+
+test("brief forms post to the PitStop Worker with normalized lanes and no Web3Forms", () => {
+  for (const [file, pageCode] of [["index.html", "/ar"], ["en/index.html", "/en"]]) {
+    const html = read(file);
+    assert.match(
+      html,
+      /<form class="brief-form" action="https:\/\/[^"]+\/api\/briefs" method="POST"/,
+      `${file} form action does not target /api/briefs`,
+    );
+    assert.match(html, new RegExp(`<input type="hidden" name="page" value="${pageCode}">`));
+    assert.match(html, /name="botcheck"[^>]*tabindex="-1"/);
+    assert.match(html, /toolname="submit_project_brief"/);
+    for (const lane of ["Web &amp; Systems", "Design", "Ads", "Video", "Help me choose"]) {
+      const unescaped = lane.replace(/&amp;/g, "&");
+      assert.ok(
+        html.includes(`value="${unescaped}"`) || html.includes(`value="${lane}"`),
+        `${file} is missing canonical lane value ${unescaped}`,
+      );
+    }
+  }
+
+  const textFiles = readdirSync(site, { recursive: true }).filter((entry) =>
+    /\.(html|css|js|md|xml|txt|json|webmanifest)$/i.test(entry),
+  );
+  for (const file of textFiles) {
+    assert.doesNotMatch(read(file), /web3forms/i, `${file} still references Web3Forms`);
+  }
+});
+
+test("agent-skills sha256 digest matches pitstop-site-guide.md", () => {
+  const indexJson = JSON.parse(read(".well-known/agent-skills/index.json"));
+  const guide = readFileSync(new URL(".well-known/agent-skills/pitstop-site-guide.md", site));
+  const actual = `sha256:${createHash("sha256").update(guide).digest("hex")}`;
+  assert.equal(indexJson.skills[0].digest, actual);
+});
+
+test("PagesCMS data files contain required template fields", () => {
+  const siteData = JSON.parse(readFileSync(new URL("_data/site.json", root), "utf8"));
+  assert.ok(siteData.url && siteData.email && siteData.social?.facebook);
+  for (const id of ["bassam", "mohamed", "mahmoud"]) {
+    assert.ok(siteData.team?.[id]?.photo, `site.json missing photo for ${id}`);
+  }
+
+  for (const locale of ["ar", "en"]) {
+    const data = JSON.parse(readFileSync(new URL(`_data/${locale}.json`, root), "utf8"));
+    assert.ok(data.meta?.title && data.meta?.description);
+    assert.ok(data.hero?.heading && data.hero?.lede);
+    assert.equal(data.lanes?.items?.length, 4, `${locale}.json should have 4 lanes`);
+    assert.equal(data.pitStop?.stages?.length, 4, `${locale}.json should have 4 stages`);
+    assert.equal(data.team?.members?.length, 3, `${locale}.json should have 3 team members`);
+    assert.equal(data.contact?.form?.lanes?.length, 5, `${locale}.json should have 5 lane options`);
+  }
+});

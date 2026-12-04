@@ -1,0 +1,179 @@
+{
+  "meta": {
+    "title": "PitStop | Web Design, Meta Ads & Branding in Egypt",
+    "description": "PitStop is an Egyptian team building websites, custom systems, visual identity, Meta ads and short-form video for small and medium brands in Egypt. On time, nothing hidden.",
+    "ogImageAlt": "The PitStop logo with the tagline: Every brand deserves a pit stop.",
+    "themeColor": "#0A0F15"
+  },
+  "nav": {
+    "mainAriaLabel": "Main navigation",
+    "lanes": "Services",
+    "pitStop": "The Pit Stop",
+    "team": "Team",
+    "cta": "Start your project",
+    "langSwitchLabel": "العربية",
+    "openMenuLabel": "Open menu",
+    "closeMenuLabel": "Close menu"
+  },
+  "hero": {
+    "heading": "Stop being the best-kept secret in your market",
+    "lede": "PitStop is a digital team in Egypt. We build websites, custom systems, branding, Meta ads and short-form video that put local brands in front of the customers already looking for them — on time, with nothing hidden.",
+    "primaryAction": "Start your project",
+    "secondaryAction": "or email us"
+  },
+  "lanes": {
+    "heading": "Our Services",
+    "items": [
+      {
+        "number": "01",
+        "title": "Websites & Custom Systems",
+        "summary": "Mobile-friendly websites and custom systems like booking and order management, built around how your business actually works.",
+        "deliverables": [
+          "Landing Pages",
+          "Multi-page Websites",
+          "Custom Systems"
+        ]
+      },
+      {
+        "number": "02",
+        "title": "Design & Visual Identity",
+        "summary": "Logo, colors and type that make your brand recognizable everywhere, from social media to print.",
+        "deliverables": [
+          "Visual Identity & Logo",
+          "Social Media Design",
+          "Print Design"
+        ]
+      },
+      {
+        "number": "03",
+        "title": "Meta Ads",
+        "summary": "Facebook and Instagram campaigns that reach people interested in what you sell, with results we review with you.",
+        "deliverables": [
+          "Facebook & Instagram Ad Management"
+        ]
+      },
+      {
+        "number": "04",
+        "title": "Video & Reels",
+        "summary": "Short videos for Instagram, Facebook and TikTok that introduce your brand in seconds.",
+        "deliverables": [
+          "Short-form Videos & Reels"
+        ]
+      }
+    ]
+  },
+  "pitStop": {
+    "heading": "How we work",
+    "markdownHeading": "How We Work (The Pit Stop)",
+    "lede": "A pit stop is where a car gets fixed fast and sent back out. Your project moves through the same four stages, from first diagnosis to launch.",
+    "stages": [
+      {
+        "title": "Diagnose",
+        "description": "A clear read on your brand: what works, what's missing, where the opening is."
+      },
+      {
+        "title": "Plan",
+        "description": "You know the scope, the direction, and what success looks like before work starts."
+      },
+      {
+        "title": "Build",
+        "description": "You see the work at every checkpoint, not a black box."
+      },
+      {
+        "title": "Launch",
+        "description": "The finished project handed over, with support through go-live."
+      }
+    ]
+  },
+  "team": {
+    "heading": "PitStop Team",
+    "markdownHeading": "The Team",
+    "portfolioLabel": "Portfolio",
+    "instagramLabel": "Instagram",
+    "members": [
+      {
+        "id": "bassam",
+        "name": "Bassam Alaraby",
+        "role": "Web Developer"
+      },
+      {
+        "id": "mohamed",
+        "name": "Mohamed Tarek",
+        "role": "Ads Specialist"
+      },
+      {
+        "id": "mahmoud",
+        "name": "Mahmoud Elbeltagy",
+        "role": "Graphic Designer"
+      }
+    ]
+  },
+  "contact": {
+    "heading": "Got a project or an idea?",
+    "lede": "Tell us about it in a few lines and we'll get back to you soon.",
+    "markdownHeading": "Contact",
+    "markdownLine": "Got a project or an idea? Send a brief through the [contact form on the site](https://pitstop-eg.github.io/en/#contact) or email us directly at <pitstop.agency.eg@gmail.com>.",
+    "directEmailPrefix": "Or email us directly at",
+    "form": {
+      "honeypotLabel": "Leave this box empty",
+      "nameLabel": "Your name",
+      "phoneLabel": "Your phone number",
+      "brandLabel": "Brand name",
+      "budgetLabel": "Budget",
+      "budgetPlaceholder": "10,000 – 15,000 EGP",
+      "optionalTag": "(optional)",
+      "emailLabel": "Your email",
+      "lanesLegend": "What do you need? (pick one or more)",
+      "lanes": [
+        {
+          "value": "Web & Systems",
+          "label": "Web & Systems",
+          "toolDescription": "The service you're interested in: Web & Systems."
+        },
+        {
+          "value": "Design",
+          "label": "Design",
+          "toolDescription": "The service you're interested in: Design."
+        },
+        {
+          "value": "Ads",
+          "label": "Ads",
+          "toolDescription": "The service you're interested in: Ads."
+        },
+        {
+          "value": "Video",
+          "label": "Video",
+          "toolDescription": "The service you're interested in: Video."
+        },
+        {
+          "value": "Help me choose",
+          "label": "Help me choose",
+          "toolDescription": "The service you're interested in: Not sure yet."
+        }
+      ],
+      "messageLabel": "Your message",
+      "submitLabel": "Send the brief",
+      "successMessage": "Your brief is in. We'll get back to you soon.",
+      "errorMessage": "That didn't send. Email us instead:"
+    }
+  },
+  "footer": {
+    "socialAriaLabel": "Social media",
+    "facebookLabel": "PitStop on Facebook",
+    "instagramLabel": "PitStop on Instagram",
+    "tiktokLabel": "PitStop on TikTok",
+    "facebookShort": "Facebook",
+    "instagramShort": "Instagram",
+    "tiktokShort": "TikTok",
+    "copyrightRights": "All rights reserved.",
+    "markdownRights": "All rights reserved."
+  },
+  "notFound": {
+    "title": "PitStop | Page not found (404)",
+    "description": "The link may be old, or there's a typo in it.",
+    "heading": "This page isn't on the track",
+    "lede": "The link may be old, or there's a typo in it. No problem — head back to the start and pick up from there.",
+    "backLabel": "Back to the homepage",
+    "emailLabel": "or email us"
+  }
+}

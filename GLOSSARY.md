@@ -23,3 +23,7 @@ _Avoid_: Service, offering, department, pillar
 **Primary action**:
 The single contact route the site pushes every visitor toward. It starts as the project brief form and is intended to become WhatsApp once a business number exists.
 _Avoid_: CTA, conversion, lead form
+
+**Brief**:
+A project submission sent by a Brand through the contact form, capturing their contact details, selected Lanes, optional budget, and project notes.
+_Avoid_: Message, lead, ticket, inquiry

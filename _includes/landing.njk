@@ -1,0 +1,254 @@
+{%- set copy = ar if locale == "ar" else en -%}
+{%- set isAr = locale == "ar" -%}
+{%- set dir = "rtl" if isAr else "ltr" -%}
+{%- set assetPrefix = "" if isAr else "../" -%}
+{%- set siteUrl = site.url | replace(r/\/+$/, "") -%}
+{%- set canonicalUrl = siteUrl + ("/" if isAr else "/en/") -%}
+{%- set ogLocale = "ar_EG" if isAr else "en_US" -%}
+{%- set ogLocaleAlt = "en_US" if isAr else "ar_EG" -%}
+{%- set altMarkdown = "/index.md" if isAr else "/en/index.md" -%}
+{%- set langSwitchHref = "en/" if isAr else "../" -%}
+{%- set langSwitchCode = "en" if isAr else "ar" -%}
+{%- set pageCode = "/ar" if isAr else "/en" -%}
+{%- set logoPath = site.logo | assetPath(assetPrefix) -%}
+{%- set ogImageUrl = siteUrl + "/" + (site.ogImage | assetPath("")) -%}
+<!DOCTYPE html>
+<html lang="{{ locale }}" dir="{{ dir }}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ copy.meta.title }}</title>
+<meta name="description" content="{{ copy.meta.description }}">
+<meta name="theme-color" content="{{ copy.meta.themeColor }}">
+<link rel="canonical" href="{{ canonicalUrl }}">
+<link rel="alternate" hreflang="ar" href="{{ siteUrl }}/">
+<link rel="alternate" hreflang="en" href="{{ siteUrl }}/en/">
+<link rel="alternate" hreflang="x-default" href="{{ siteUrl }}/">
+<link rel="alternate" type="text/markdown" href="{{ altMarkdown }}">
+<link rel="ai-catalog" href="/.well-known/ai-catalog.json">
+<link rel="icon" href="{{ assetPrefix }}assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{{ assetPrefix }}assets/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ assetPrefix }}assets/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ site.name }}">
+<meta property="og:url" content="{{ canonicalUrl }}">
+<meta property="og:title" content="{{ copy.meta.title }}">
+<meta property="og:description" content="{{ copy.meta.description }}">
+<meta property="og:image" content="{{ ogImageUrl }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ copy.meta.ogImageAlt }}">
+<meta property="og:locale" content="{{ ogLocale }}">
+<meta property="og:locale:alternate" content="{{ ogLocaleAlt }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ copy.meta.title }}">
+<meta name="twitter:description" content="{{ copy.meta.description }}">
+<meta name="twitter:image" content="{{ ogImageUrl }}">
+<meta name="twitter:image:alt" content="{{ copy.meta.ogImageAlt }}">
+<meta name="google-site-verification" content="{{ buildConfig.googleSiteVerification }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4/fonts/remixicon.css">
+<link rel="stylesheet" href="{{ assetPrefix }}style.css">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "ProfessionalService",
+  "name": {{ site.name | json | safe }},
+  "url": {{ canonicalUrl | json | safe }},
+  "logo": {{ (siteUrl + "/" + (site.logo | assetPath(""))) | json | safe }},
+  "image": {{ ogImageUrl | json | safe }},
+  "email": {{ site.email | json | safe }},
+  "description": {{ copy.meta.description | json | safe }},
+  "areaServed": {"@type": "Country", "name": "Egypt"},
+  "inLanguage": {{ locale | json | safe }},
+  "knowsAbout": ["Web design", "Custom systems", "Visual identity", "Social media design", "Meta ads", "Short-form video"],
+  "sameAs": [{{ site.social.facebook | json | safe }}, {{ site.social.instagram | json | safe }}, {{ site.social.tiktok | json | safe }}]
+}</script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./">
+      <img src="{{ logoPath }}" alt="{{ site.name }}" width="78" height="28">
+    </a>
+    <nav class="site-nav" id="site-nav" aria-label="{{ copy.nav.mainAriaLabel }}">
+      <a href="#lanes">{{ copy.nav.lanes }}</a>
+      <a href="#pit-stop">{{ copy.nav.pitStop }}</a>
+      <a href="#team">{{ copy.nav.team }}</a>
+    </nav>
+    <div class="header-end">
+      <a class="lang-switch" href="{{ langSwitchHref }}" lang="{{ langSwitchCode }}" hreflang="{{ langSwitchCode }}">{{ copy.nav.langSwitchLabel }}</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="{{ copy.nav.openMenuLabel }}" data-open-label="{{ copy.nav.openMenuLabel }}" data-close-label="{{ copy.nav.closeMenuLabel }}"><i class="ri-menu-line" aria-hidden="true"></i><i class="ri-close-line" aria-hidden="true"></i></button>
+    </div>
+    <a class="btn" href="#contact">{{ copy.nav.cta }} <i class="ri-arrow-right-line" aria-hidden="true"></i></a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <h1>{{ copy.hero.heading }}</h1>
+      <p class="tagline" dir="ltr" lang="en"><span class="checker" aria-hidden="true"></span>{{ buildConfig.tagline }}</p>
+      <p class="lede">{{ copy.hero.lede }}</p>
+      <div class="hero-actions">
+        <a class="btn" href="#contact">{{ copy.hero.primaryAction }} <i class="ri-arrow-right-line" aria-hidden="true"></i></a>
+        <a class="quiet" href="mailto:{{ site.email }}">{{ copy.hero.secondaryAction }}</a>
+      </div>
+    </div>
+    <div class="flag" aria-hidden="true"></div>
+  </section>
+
+  <section class="services" id="lanes">
+    <div class="wrap">
+      <h2>{{ copy.lanes.heading }}</h2>
+      <div class="acc">
+        {%- for item in copy.lanes.items %}
+        <details name="lanes"{% if loop.first %} open{% endif %}>
+          <summary><span class="num">{{ item.number }}</span><h3>{{ item.title }}</h3><span class="chev" aria-hidden="true">+</span></summary>
+          <div class="panel">
+            <p>{{ item.summary }}</p>
+            <ul>
+              {%- for deliverable in item.deliverables %}
+              <li>{{ deliverable }}</li>
+              {%- endfor %}
+            </ul>
+          </div>
+        </details>
+        {%- endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="pit-stop" id="pit-stop">
+    <div class="wrap">
+      <h2>{{ copy.pitStop.heading }}</h2>
+      <p class="pit-lede">{{ copy.pitStop.lede }}</p>
+      <ol class="pit-stages" role="list">
+        {%- for stage in copy.pitStop.stages %}
+        <li>
+          <h3>{{ stage.title }}</h3>
+          <p>{{ stage.description }}</p>
+        </li>
+        {%- endfor %}
+      </ol>
+    </div>
+  </section>
+
+  <section class="team" id="team">
+    <div class="wrap">
+      <h2>{{ copy.team.heading }}</h2>
+      <div class="crew">
+        {%- for member in copy.team.members %}
+        {%- set media = site.team[member.id] %}
+        <article class="member">
+          {%- if media and media.photo %}
+          <figure class="photo"><img src="{{ media.photo | assetPath(assetPrefix) }}" alt="{{ member.name }}"></figure>
+          {%- endif %}
+          <h3>{{ member.name }}</h3>
+          <p class="role">{{ member.role }}</p>
+          <p class="links">
+            {%- if media and media.website %}
+            <a href="{{ media.website }}" target="_blank" rel="noopener noreferrer"><i class="ri-global-line" aria-hidden="true"></i> {{ copy.team.portfolioLabel }}</a>
+            {%- endif %}
+            {%- if media and media.instagram %}
+            <a href="{{ media.instagram }}" target="_blank" rel="noopener noreferrer"><i class="ri-instagram-line" aria-hidden="true"></i> {{ copy.team.instagramLabel }}</a>
+            {%- endif %}
+          </p>
+        </article>
+        {%- endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="contact" id="contact">
+    <div class="wrap">
+      <h2>{{ copy.contact.heading }}</h2>
+      <p>{{ copy.contact.lede }}</p>
+      <form class="brief-form" action="{{ buildConfig.briefsEndpoint }}" method="POST"
+            toolname="submit_project_brief"
+            tooldescription="Submit a project brief to PitStop, a digital agency in Egypt (web design, branding, Meta ads, video). The team replies by phone or email.">
+        <input type="hidden" name="page" value="{{ pageCode }}">
+        <label class="honeypot" aria-hidden="true">{{ copy.contact.form.honeypotLabel }}
+          <input type="text" name="botcheck" tabindex="-1" autocomplete="off">
+        </label>
+
+        <div class="field">
+          <label for="name">{{ copy.contact.form.nameLabel }} <span class="req" aria-hidden="true">*</span></label>
+          <input id="name" name="name" type="text" autocomplete="name" required toolparamdescription="Your full name.">
+        </div>
+        <div class="field">
+          <label for="phone">{{ copy.contact.form.phoneLabel }} <span class="req" aria-hidden="true">*</span></label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel" required toolparamdescription="Your phone number so the team can reach you.">
+        </div>
+        <div class="field">
+          <label for="brand">{{ copy.contact.form.brandLabel }} <span class="req" aria-hidden="true">*</span></label>
+          <input id="brand" name="brand" type="text" autocomplete="organization" required toolparamdescription="Your brand or business name.">
+        </div>
+        <div class="field">
+          <label for="budget">{{ copy.contact.form.budgetLabel }} <span class="opt">{{ copy.contact.form.optionalTag }}</span></label>
+          <input id="budget" name="budget" type="text" placeholder="{{ copy.contact.form.budgetPlaceholder }}" toolparamdescription="Approximate budget in Egyptian pounds (EGP), e.g. 10,000-15,000. Optional.">
+        </div>
+        <div class="field field--wide">
+          <label for="email">{{ copy.contact.form.emailLabel }} <span class="opt">{{ copy.contact.form.optionalTag }}</span></label>
+          <input id="email" name="email" type="email" autocomplete="email" toolparamdescription="Your email address (optional).">
+        </div>
+        <fieldset class="field field--wide lane">
+          <legend>{{ copy.contact.form.lanesLegend }} <span class="req" aria-hidden="true">*</span></legend>
+          <div class="lane-group">
+            {%- for option in copy.contact.form.lanes %}
+            <label><input type="checkbox" name="lane" value="{{ option.value }}" toolparamdescription="{{ option.toolDescription }}"> {{ option.label }}</label>
+            {%- endfor %}
+          </div>
+        </fieldset>
+        <div class="field field--wide">
+          <label for="message">{{ copy.contact.form.messageLabel }} <span class="req" aria-hidden="true">*</span></label>
+          <textarea id="message" name="message" rows="3" required toolparamdescription="Describe your project or idea."></textarea>
+        </div>
+
+        <p class="field--wide">
+          <button class="btn" type="submit">{{ copy.contact.form.submitLabel }} <i class="ri-arrow-right-line" aria-hidden="true"></i></button>
+        </p>
+        <p class="form-status field--wide" role="status" hidden
+           data-success="{{ copy.contact.form.successMessage }}"
+           data-error="{{ copy.contact.form.errorMessage }}">
+          <span class="form-status-text"></span>
+          <a class="form-status-mail" href="mailto:{{ site.email }}">{{ site.email }}</a>
+        </p>
+      </form>
+      <p>{{ copy.contact.directEmailPrefix }} <a class="mail" href="mailto:{{ site.email }}">{{ site.email }}</a></p>
+    </div>
+    <div class="flag" aria-hidden="true"></div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <a class="brand" href="./">
+      <img src="{{ logoPath }}" alt="{{ site.name }}" width="84" height="30">
+    </a>
+    <nav class="social" aria-label="{{ copy.footer.socialAriaLabel }}">
+      <a href="{{ site.social.facebook }}" target="_blank" rel="noopener noreferrer" aria-label="{{ copy.footer.facebookLabel }}"><i class="ri-facebook-fill" aria-hidden="true"></i></a>
+      <a href="{{ site.social.instagram }}" target="_blank" rel="noopener noreferrer" aria-label="{{ copy.footer.instagramLabel }}"><i class="ri-instagram-line" aria-hidden="true"></i></a>
+      <a href="{{ site.social.tiktok }}" target="_blank" rel="noopener noreferrer" aria-label="{{ copy.footer.tiktokLabel }}"><i class="ri-tiktok-fill" aria-hidden="true"></i></a>
+    </nav>
+    {%- if isAr %}
+    <p class="copyright">{{ copy.footer.copyrightRights }} © <span id="year">2026</span> <bdi>{{ site.name }}</bdi></p>
+    {%- else %}
+    <p class="copyright">© <span id="year">2026</span> {{ site.name }}. {{ copy.footer.copyrightRights }}</p>
+    {%- endif %}
+  </div>
+</footer>
+
+<script>
+  // Copyright year auto-update
+  const y = document.getElementById('year');
+  if (y) y.textContent = new Date().getFullYear();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "{{ buildConfig.analyticsToken }}"}'></script>
+<script src="{{ assetPrefix }}assets/js/form.js"></script>
+<script src="{{ assetPrefix }}assets/js/menu.js"></script>
+</body>
+</html>
