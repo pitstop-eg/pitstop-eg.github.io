@@ -108,7 +108,7 @@ function submission(overrides = {}, { ip = nextIp(), accept = "application/json"
     ...overrides,
   };
 
-  const lanes = overrides.lane !== undefined ? overrides.lane : ["Web & Systems", "Design"];
+  const lanes = overrides.lane !== undefined ? overrides.lane : ["web", "design"];
   delete values.lane;
 
   for (const [key, value] of Object.entries(values)) {
@@ -151,21 +151,32 @@ test("valid brief with optional fields omitted is stored unread in briefs", asyn
   assert.equal(brand, "Cairo Roastery");
   assert.equal(budget, "");
   assert.equal(email, "");
-  assert.equal(lanes, "Web & Systems, Design");
+  assert.equal(lanes, "web, design");
   assert.equal(message, "Looking for a brand refresh and landing page.");
   assert.equal(page, "/en");
   assert.ok(!Number.isNaN(Date.parse(createdAt)));
 });
 
-test("Arabic legacy lane values are normalized to canonical English labels", async () => {
+test("duplicate lane ids are deduplicated", async () => {
   const db = fakeDb();
   const res = await worker.fetch(
-    submission({ lane: ["ويب وسيستمز", "إعلانات", "ويب وسيستمز"] }),
+    submission({ lane: ["design", "ads", "design"] }),
     { DB: db },
   );
 
   assert.equal(res.status, 200);
-  assert.equal(db.inserts[0].args[6], "Web & Systems, Ads");
+  assert.equal(db.inserts[0].args[6], "design, ads");
+});
+
+test("unknown lane ids are dropped", async () => {
+  const db = fakeDb();
+  const res = await worker.fetch(
+    submission({ lane: ["web", "bogus", "ads"] }),
+    { DB: db },
+  );
+
+  assert.equal(res.status, 200);
+  assert.equal(db.inserts[0].args[6], "web, ads");
 });
 
 test("missing required fields or invalid optional email are rejected without storing", async () => {
@@ -246,8 +257,8 @@ test("urlencoded submissions are accepted", async () => {
   body.set("name", "Nour");
   body.set("phone", "01001234567");
   body.set("brand", "Roastery");
-  body.append("lane", "Design");
-  body.append("lane", "Video");
+  body.append("lane", "design");
+  body.append("lane", "video");
   body.set("message", "Need reels and identity.");
 
   const res = await worker.fetch(
@@ -265,7 +276,7 @@ test("urlencoded submissions are accepted", async () => {
 
   assert.equal(res.status, 200);
   assert.equal(db.inserts.length, 1);
-  assert.equal(db.inserts[0].args[6], "Design, Video");
+  assert.equal(db.inserts[0].args[6], "design, video");
 });
 
 test("rate limiting blocks the 6th submission from the same IP within a minute", async () => {
@@ -357,7 +368,7 @@ test("login sets HttpOnly cookie and lists/filters/updates/deletes briefs", asyn
       brand: "Brand One",
       budget: "",
       email: "",
-      lanes: "Ads",
+      lanes: "ads",
       message: "Meta ads brief",
       page: "/ar",
       created_at: "2026-12-01T10:00:00.000Z",
@@ -370,7 +381,7 @@ test("login sets HttpOnly cookie and lists/filters/updates/deletes briefs", asyn
       brand: "Brand Two",
       budget: "20k",
       email: "sara@example.com",
-      lanes: "Web & Systems",
+      lanes: "web",
       message: "Website brief",
       page: "/en",
       created_at: "2026-12-02T10:00:00.000Z",
@@ -404,6 +415,7 @@ test("login sets HttpOnly cookie and lists/filters/updates/deletes briefs", asyn
   const listData = await listRes.json();
   assert.equal(listData.total, 1);
   assert.equal(listData.briefs[0].id, "b1");
+  assert.equal(listData.briefs[0].lanes, "Ads");
 
   const markReadRes = await worker.fetch(
     new Request(`${ORIGIN}/admin/api/briefs/b1/read`, {

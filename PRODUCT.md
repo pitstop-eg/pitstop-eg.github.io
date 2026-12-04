@@ -22,14 +22,15 @@ One team of three covers the whole digital presence across four lanes — Web & 
 
 - The team: Bassam Tarek (web developer), Mohamed Tarek (ads specialist), Mahmoud (graphic designer).
 - Arabic is the default and primary language; English is a full second version, not a translation layer.
-- A brief arrives through the site form, delivered to `pitstop.agency.eg@gmail.com` via Web3Forms.
+- A brief arrives through the site form, is stored in the PitStop brief inbox (Cloudflare Worker + D1, `worker/`), and is announced to the team in Telegram with a link to the `/admin` dashboard. The team email remains the secondary route.
 - The racing / pit-stop metaphor is the brand's language. It is played literally only in The Pit Stop section, which describes the four-stage process: Diagnose, Plan, Build, Launch.
 - Launch URL is `https://pitstop-eg.github.io/` until a custom domain is bought. The site is pre-launch; the live URL still serves an older draft.
 
 ## Capabilities and Constraints
 
 - Services are exactly: Web & Systems (landing pages, multi-page websites, custom systems), Design (visual identity, social media design, print design), Ads (Meta ads), Video (short-form videos and reels). Nothing else may be claimed.
-- Static GitHub Pages: no build step, no backend, two hand-maintained HTML pages sharing one stylesheet, per ADR-0001. A third page or a shared layout change triggers a move to a static-site generator.
+- Static GitHub Pages built with Eleventy into `_site/` and deployed by GitHub Actions, per ADR-0002. Content is edited through PagesCMS (`_data/*.json`); the Arabic (`/`) and English (`/en/`) URLs stay separate, per ADR-0001.
+- The only backend is the standalone brief inbox Worker with its own D1 database (`pitstop-briefs`), per ADR-0003. The public site itself remains static.
 - Cookieless Cloudflare Web Analytics, no consent banner.
 - The primary action is the brief form; email is the secondary route. With a WhatsApp business number now available, the primary action is intended to become WhatsApp, with the form kept as secondary.
 - No work/portfolio, pricing, FAQ, or testimonials at launch. There is no proof section until real proof exists.

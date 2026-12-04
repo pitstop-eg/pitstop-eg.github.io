@@ -25,6 +25,7 @@
     "heading": "خدماتنا",
     "items": [
       {
+        "id": "web",
         "number": "01",
         "title": "تصميم مواقع وسيستمز",
         "summary": "مواقع بتشتغل كويس على الموبايل، وسيستمز مخصصة زي الحجز وإدارة الطلبات، على قد احتياج شغلك.",
@@ -35,6 +36,7 @@
         ]
       },
       {
+        "id": "design",
         "number": "02",
         "title": "ديزاين وهوية بصرية",
         "summary": "لوجو وألوان وخطوط تخلي الناس تعرف براندك في أي مكان، من السوشيال ميديا للمطبوعات.",
@@ -45,6 +47,7 @@
         ]
       },
       {
+        "id": "ads",
         "number": "03",
         "title": "إعلانات ميتا",
         "summary": "حملات على فيسبوك وإنستجرام بتوصل للناس المهتمة بمنتجك، وبنتابع نتايجها معاك.",
@@ -53,6 +56,7 @@
         ]
       },
       {
+        "id": "video",
         "number": "04",
         "title": "فيديو وريلز",
         "summary": "فيديوهات قصيرة لإنستجرام وفيسبوك وتيك توك بتعرّف الناس ببراندك في ثواني.",
@@ -119,37 +123,11 @@
       "phoneLabel": "رقم تليفونك",
       "brandLabel": "اسم البراند",
       "budgetLabel": "الميزانية",
-      "budgetPlaceholder": "10,000 – 15,000 EGP",
+      "budgetPlaceholder": "مثال: 10,000 – 15,000 جنيه",
       "optionalTag": "(اختياري)",
       "emailLabel": "إيميلك",
       "lanesLegend": "محتاج إيه؟ (اختار واحدة أو أكتر)",
-      "lanes": [
-        {
-          "value": "Web & Systems",
-          "label": "ويب وسيستمز",
-          "toolDescription": "The service you're interested in: Web & Systems."
-        },
-        {
-          "value": "Design",
-          "label": "ديزاين",
-          "toolDescription": "The service you're interested in: Design."
-        },
-        {
-          "value": "Ads",
-          "label": "إعلانات",
-          "toolDescription": "The service you're interested in: Ads."
-        },
-        {
-          "value": "Video",
-          "label": "فيديو",
-          "toolDescription": "The service you're interested in: Video."
-        },
-        {
-          "value": "Help me choose",
-          "label": "محتاج ترشيح من الفريق",
-          "toolDescription": "The service you're interested in: Not sure yet."
-        }
-      ],
+      "laneHelp": "محتاج ترشيح من الفريق",
       "messageLabel": "رسالتك",
       "submitLabel": "ابعت البرِيف",
       "successMessage": "وصلنا برِيفك، وهنرد عليك قريب.",

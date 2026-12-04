@@ -25,13 +25,14 @@ const LABELS = {
   lanes: "Lanes",
   message: "Message",
 };
-const LANE_ALIASES = new Map([
-  ["ويب وسيستمز", "Web & Systems"],
-  ["ديزاين", "Design"],
-  ["إعلانات", "Ads"],
-  ["فيديو", "Video"],
-  ["محتاج ترشيح من الفريق", "Help me choose"],
-]);
+export const LANE_LABELS = {
+  web: "Web & Systems",
+  design: "Design",
+  ads: "Ads",
+  video: "Video",
+  help: "Help me choose",
+};
+const LANE_IDS = new Set(Object.keys(LANE_LABELS));
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 5;
@@ -47,10 +48,10 @@ function cookieAttrs(secure) {
 }
 const BRIEF_COLUMNS = "id, name, phone, brand, budget, email, lanes, message, page, created_at, is_read";
 const DEFAULT_PAGE_SIZE = 8;
-const MAX_PAGE_SIZE = 100;
+const FILTER_WHERE = { unread: " WHERE is_read = 0", read: " WHERE is_read = 1" };
 
 // Best-effort per Worker isolate; not global or DDoS-grade limits.
-const hits = new Map();
+const submissionHits = new Map();
 const loginHits = new Map();
 
 export default {
@@ -98,7 +99,7 @@ export default {
       return respondSubmission(request, { ok: true, status: 200, page, cors });
     }
 
-    if (isRateLimited(hits, clientIp(request), RATE_MAX, RATE_WINDOW_MS)) {
+    if (isRateLimited(submissionHits, clientIp(request), RATE_MAX, RATE_WINDOW_MS)) {
       return respondSubmission(request, {
         ok: false,
         status: 429,
@@ -170,22 +171,25 @@ function normalizePage(value) {
 }
 
 function extractLanes(form) {
-  const raw = form.getAll("lane");
   const seen = new Set();
-  const normalized = [];
-  for (const item of raw) {
+  const lanes = [];
+  for (const item of form.getAll("lane")) {
     if (typeof item !== "string") continue;
-    for (const part of item.split(",")) {
-      const trimmed = part.trim();
-      if (!trimmed) continue;
-      const canonical = LANE_ALIASES.get(trimmed) || trimmed;
-      if (!seen.has(canonical)) {
-        seen.add(canonical);
-        normalized.push(canonical);
-      }
-    }
+    const id = item.trim();
+    if (!LANE_IDS.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    lanes.push(id);
   }
-  return normalized.join(", ");
+  return lanes.join(", ");
+}
+
+function laneLabels(lanes) {
+  return String(lanes || "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .map((id) => LANE_LABELS[id] || id)
+    .join(", ");
 }
 
 function wantsJson(request) {
@@ -322,7 +326,7 @@ async function notifyTelegram(env, brief, origin) {
   ];
   if (brief.email) lines.push(`<b>Email:</b> ${escapeHtml(brief.email)}`);
   if (brief.budget) lines.push(`<b>Budget:</b> ${escapeHtml(brief.budget)}`);
-  lines.push(`<b>Lanes:</b> ${escapeHtml(brief.lanes)}`);
+  lines.push(`<b>Lanes:</b> ${escapeHtml(laneLabels(brief.lanes))}`);
   lines.push(`<b>Page:</b> ${escapeHtml(brief.page === "/en" ? "English (/en)" : "Arabic (/ar)")}`);
   lines.push("", "");
 
@@ -385,8 +389,8 @@ async function adminApi(request, env, pathname, requestUrl) {
     if (filter !== null && !["all", "unread", "read"].includes(filter)) {
       return json({ ok: false, error: "Unknown filter." }, 400);
     }
-    const where = filter === "unread" ? " WHERE is_read = 0" : filter === "read" ? " WHERE is_read = 1" : "";
-    const limit = boundedInteger(params.get("limit"), DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
+    const where = FILTER_WHERE[filter] || "";
+    const limit = DEFAULT_PAGE_SIZE;
     const { total } = await env.DB.prepare(`SELECT COUNT(*) AS total FROM briefs${where}`).first();
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const page = boundedInteger(params.get("page"), 1, totalPages);
@@ -396,7 +400,8 @@ async function adminApi(request, env, pathname, requestUrl) {
     )
       .bind(limit, (page - 1) * limit)
       .all();
-    return json({ briefs: results || [], page, limit, total, totalPages }, 200);
+    const briefs = (results || []).map((brief) => ({ ...brief, lanes: laneLabels(brief.lanes) }));
+    return json({ briefs, page, limit, total, totalPages }, 200);
   }
 
   const readMatch = pathname.match(/^\/admin\/api\/briefs\/([^/]+)\/read$/);
@@ -445,7 +450,7 @@ async function adminApi(request, env, pathname, requestUrl) {
       .bind(id)
       .first();
     if (!brief) return json({ ok: false, error: "Brief not found." }, 404);
-    return json({ brief }, 200);
+    return json({ brief: { ...brief, lanes: laneLabels(brief.lanes) } }, 200);
   }
 
   return json({ ok: false, error: "Not found." }, 404);
@@ -522,7 +527,7 @@ function sameOrigin(request, env, requestUrl) {
   const origin = request.headers.get("Origin");
   if (!origin) return false;
   const expected = dashboardOrigin(requestUrl, env);
-  return (origin === expected && expected.startsWith("https://")) || devOrigins(env).has(origin);
+  return origin === expected || devOrigins(env).has(origin);
 }
 
 // Local development origins only. DEV_ORIGINS lives only in .dev.vars, never in production.
@@ -652,11 +657,15 @@ function clientIp(request) {
   return request.headers.get("CF-Connecting-IP") || forwarded || "unknown";
 }
 
-function isRateLimited(store, ip, max, windowMs) {
-  const now = Date.now();
+function sweepExpired(store, now) {
   if (store.size > 1000) {
     for (const [key, entry] of store) if (now >= entry.resetAt) store.delete(key);
   }
+}
+
+function isRateLimited(store, ip, max, windowMs) {
+  const now = Date.now();
+  sweepExpired(store, now);
   const entry = store.get(ip);
   if (!entry || now >= entry.resetAt) {
     store.set(ip, { count: 1, resetAt: now + windowMs });
@@ -673,9 +682,7 @@ function loginAttemptsExceeded(store, ip) {
 
 function recordFailedLogin(store, ip) {
   const now = Date.now();
-  if (store.size > 1000) {
-    for (const [key, entry] of store) if (now >= entry.resetAt) store.delete(key);
-  }
+  sweepExpired(store, now);
   const entry = store.get(ip);
   if (!entry || now >= entry.resetAt) store.set(ip, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
   else entry.count += 1;

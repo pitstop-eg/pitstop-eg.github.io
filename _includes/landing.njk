@@ -198,9 +198,10 @@
         <fieldset class="field field--wide lane">
           <legend>{{ copy.contact.form.lanesLegend }} <span class="req" aria-hidden="true">*</span></legend>
           <div class="lane-group">
-            {%- for option in copy.contact.form.lanes %}
-            <label><input type="checkbox" name="lane" value="{{ option.value }}" toolparamdescription="{{ option.toolDescription }}"> {{ option.label }}</label>
+            {%- for item in copy.lanes.items %}
+            <label><input type="checkbox" name="lane" value="{{ item.id }}" toolparamdescription="The service you're interested in: {{ item.title }}."> {{ item.title }}</label>
             {%- endfor %}
+            <label><input type="checkbox" name="lane" value="help" toolparamdescription="The service you're interested in: Not sure yet."> {{ copy.contact.form.laneHelp }}</label>
           </div>
         </fieldset>
         <div class="field field--wide">

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { HtmlValidate } from "html-validate";
+import { LANE_LABELS } from "../worker/src/index.mjs";
 
 const root = new URL("../", import.meta.url);
 const site = new URL("../_site/", import.meta.url);
@@ -114,9 +115,13 @@ test("sitemap lists Arabic and English homepages and excludes 404", () => {
   assert.doesNotMatch(sitemap, /404\.html/);
 });
 
-test("brief forms post to the PitStop Worker with normalized lanes and no Web3Forms", () => {
-  for (const [file, pageCode] of [["index.html", "/ar"], ["en/index.html", "/en"]]) {
+test("brief forms post to the PitStop Worker with lanes derived from the Lanes section", () => {
+  for (const [file, pageCode, dataFile] of [
+    ["index.html", "/ar", "_data/ar.json"],
+    ["en/index.html", "/en", "_data/en.json"],
+  ]) {
     const html = read(file);
+    const data = JSON.parse(readFileSync(new URL(dataFile, root), "utf8"));
     assert.match(
       html,
       /<form class="brief-form" action="https:\/\/[^"]+\/api\/briefs" method="POST"/,
@@ -125,13 +130,17 @@ test("brief forms post to the PitStop Worker with normalized lanes and no Web3Fo
     assert.match(html, new RegExp(`<input type="hidden" name="page" value="${pageCode}">`));
     assert.match(html, /name="botcheck"[^>]*tabindex="-1"/);
     assert.match(html, /toolname="submit_project_brief"/);
-    for (const lane of ["Web &amp; Systems", "Design", "Ads", "Video", "Help me choose"]) {
-      const unescaped = lane.replace(/&amp;/g, "&");
-      assert.ok(
-        html.includes(`value="${unescaped}"`) || html.includes(`value="${lane}"`),
-        `${file} is missing canonical lane value ${unescaped}`,
-      );
+    // Form lane options must come from the same data as the Lanes section.
+    for (const lane of data.lanes.items) {
+      const title = lane.title.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+      assert.ok(html.includes(`name="lane" value="${lane.id}"`), `${file} missing lane option ${lane.id}`);
+      assert.ok(html.includes(`> ${title}</label>`), `${file} missing lane label ${lane.title}`);
     }
+    assert.ok(html.includes('name="lane" value="help"'), `${file} missing the "not sure" lane option`);
+    assert.ok(
+      html.includes(`> ${data.contact.form.laneHelp}</label>`),
+      `${file} missing the "not sure" label`,
+    );
   }
 
   const textFiles = readdirSync(site, { recursive: true }).filter((entry) =>
@@ -161,8 +170,15 @@ test("PagesCMS data files contain required template fields", () => {
     assert.ok(data.meta?.title && data.meta?.description);
     assert.ok(data.hero?.heading && data.hero?.lede);
     assert.equal(data.lanes?.items?.length, 4, `${locale}.json should have 4 lanes`);
+    const laneIds = data.lanes.items.map((lane) => lane.id);
+    assert.equal(new Set(laneIds).size, laneIds.length, `${locale}.json has duplicate lane ids`);
+    assert.deepEqual(
+      new Set([...laneIds, "help"]),
+      new Set(Object.keys(LANE_LABELS)),
+      `${locale}.json lane ids must match the Worker's lane list`,
+    );
     assert.equal(data.pitStop?.stages?.length, 4, `${locale}.json should have 4 stages`);
     assert.equal(data.team?.members?.length, 3, `${locale}.json should have 3 team members`);
-    assert.equal(data.contact?.form?.lanes?.length, 5, `${locale}.json should have 5 lane options`);
+    assert.ok(data.contact?.form?.laneHelp, `${locale}.json missing the "not sure" lane option`);
   }
 });

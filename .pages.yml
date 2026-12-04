@@ -126,7 +126,7 @@ content:
             label: Main Nav ARIA Label
             type: string
           - name: lanes
-            label: Services Link Label
+            label: Lanes Link Label
             type: string
           - name: pitStop
             label: The Pit Stop Link Label
@@ -165,7 +165,7 @@ content:
             label: Email Link Label
             type: string
       - name: lanes
-        label: Lanes (Services)
+        label: Lanes
         type: object
         fields:
           - name: heading
@@ -176,6 +176,10 @@ content:
             type: object
             list: true
             fields:
+              - name: id
+                label: Lane ID
+                type: string
+                required: true
               - name: number
                 label: Number
                 type: string
@@ -293,22 +297,9 @@ content:
               - name: lanesLegend
                 label: Lanes Legend
                 type: string
-              - name: lanes
-                label: Lane Options
-                type: object
-                list: true
-                fields:
-                  - name: value
-                    label: Canonical Value (English)
-                    type: string
-                    required: true
-                  - name: label
-                    label: Display Label
-                    type: string
-                    required: true
-                  - name: toolDescription
-                    label: WebMCP Description
-                    type: string
+              - name: laneHelp
+                label: Not Sure Option Label
+                type: string
               - name: messageLabel
                 label: Message Label
                 type: string
@@ -406,7 +397,7 @@ content:
             label: Main Nav ARIA Label
             type: string
           - name: lanes
-            label: Services Link Label
+            label: Lanes Link Label
             type: string
           - name: pitStop
             label: The Pit Stop Link Label
@@ -445,7 +436,7 @@ content:
             label: Email Link Label
             type: string
       - name: lanes
-        label: Lanes (Services)
+        label: Lanes
         type: object
         fields:
           - name: heading
@@ -456,6 +447,10 @@ content:
             type: object
             list: true
             fields:
+              - name: id
+                label: Lane ID
+                type: string
+                required: true
               - name: number
                 label: Number
                 type: string
@@ -576,22 +571,9 @@ content:
               - name: lanesLegend
                 label: Lanes Legend
                 type: string
-              - name: lanes
-                label: Lane Options
-                type: object
-                list: true
-                fields:
-                  - name: value
-                    label: Canonical Value (English)
-                    type: string
-                    required: true
-                  - name: label
-                    label: Display Label
-                    type: string
-                    required: true
-                  - name: toolDescription
-                    label: WebMCP Description
-                    type: string
+              - name: laneHelp
+                label: Not Sure Option Label
+                type: string
               - name: messageLabel
                 label: Message Label
                 type: string

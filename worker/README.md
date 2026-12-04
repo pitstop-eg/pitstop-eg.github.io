@@ -54,4 +54,6 @@ npm run test:worker
 
    Do not set `DEV_ORIGINS` in production.
 
+   Optionally set `DASHBOARD_ORIGIN` (for example `https://pitstop-inbox.<your-subdomain>.workers.dev`, or a custom domain) as a Worker variable in `wrangler.toml` or the dashboard. Login and admin mutations only accept that exact origin (plus `DEV_ORIGINS` locally), and Telegram links use it. When unset, the Worker uses the request URL's origin.
+
 5. Push to `main`. `.github/workflows/worker.yml` runs `npm run test:worker`, applies remote D1 migrations, and deploys the Worker.
