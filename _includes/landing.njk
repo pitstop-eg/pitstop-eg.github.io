@@ -141,22 +141,23 @@
     <div class="wrap">
       <h2>{{ copy.team.heading }}</h2>
       <div class="crew">
-        {%- for member in copy.team.members %}
-        {%- set media = site.team[member.id] %}
+        {%- for member in team.members %}
+        {%- set memberName = member.name[locale] or member.name.en or member.name.ar %}
+        {%- set memberRole = member.role[locale] or member.role.en or member.role.ar %}
+        {%- set resolvedLinks = member.links | resolveTeamLinks(locale) %}
         <article class="member">
-          {%- if media and media.photo %}
-          <figure class="photo"><img src="{{ media.photo | assetPath(assetPrefix) }}" alt="{{ member.name }}"></figure>
+          {%- if member.photo %}
+          <figure class="photo"><img src="{{ member.photo | assetPath(assetPrefix) }}" alt="{{ memberName }}"></figure>
           {%- endif %}
-          <h3>{{ member.name }}</h3>
-          <p class="role">{{ member.role }}</p>
+          <h3>{{ memberName }}</h3>
+          <p class="role">{{ memberRole }}</p>
+          {%- if resolvedLinks.length %}
           <p class="links">
-            {%- if media and media.website %}
-            <a href="{{ media.website }}" target="_blank" rel="noopener noreferrer"><i class="ri-global-line" aria-hidden="true"></i> {{ copy.team.portfolioLabel }}</a>
-            {%- endif %}
-            {%- if media and media.instagram %}
-            <a href="{{ media.instagram }}" target="_blank" rel="noopener noreferrer"><i class="ri-instagram-line" aria-hidden="true"></i> {{ copy.team.instagramLabel }}</a>
-            {%- endif %}
+            {%- for link in resolvedLinks %}
+            <a href="{{ link.url }}"{% if link.isExternal %} target="_blank" rel="noopener noreferrer"{% endif %}><i class="{{ link.icon }}" aria-hidden="true"></i> {{ link.label }}</a>
+            {%- endfor %}
           </p>
+          {%- endif %}
         </article>
         {%- endfor %}
       </div>

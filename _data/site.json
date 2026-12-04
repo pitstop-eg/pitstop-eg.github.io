@@ -8,20 +8,5 @@
     "facebook": "https://www.facebook.com/profile.php?id=61595768798673",
     "instagram": "https://www.instagram.com/pitstop.agency.eg/",
     "tiktok": "https://www.tiktok.com/@pitstopeg"
-  },
-  "team": {
-    "bassam": {
-      "photo": "assets/team/bassam.png",
-      "website": "https://bassamalaraby.me",
-      "instagram": "https://www.instagram.com/bsam.tarek/"
-    },
-    "mohamed": {
-      "photo": "assets/team/mohamed.png",
-      "instagram": "https://www.instagram.com/muhamed._.tarek20/"
-    },
-    "mahmoud": {
-      "photo": "assets/team/mahmoud.png",
-      "instagram": "https://www.instagram.com/mahmoud_elbeltagy_1/"
-    }
   }
 }

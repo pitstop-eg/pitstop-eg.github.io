@@ -90,26 +90,7 @@
     ]
   },
   "team": {
-    "heading": "الفريق",
-    "portfolioLabel": "الموقع الشخصي",
-    "instagramLabel": "إنستجرام",
-    "members": [
-      {
-        "id": "bassam",
-        "name": "بسام العربي",
-        "role": "مطور ويب"
-      },
-      {
-        "id": "mohamed",
-        "name": "محمد طارق",
-        "role": "متخصص إعلانات"
-      },
-      {
-        "id": "mahmoud",
-        "name": "محمود البلتاجي",
-        "role": "مصمم جرافيك"
-      }
-    ]
+    "heading": "الفريق"
   },
   "contact": {
     "heading": "عندك مشروع أو فكرة؟",

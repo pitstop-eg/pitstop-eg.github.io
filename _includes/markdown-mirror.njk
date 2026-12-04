@@ -19,8 +19,8 @@
 {%- endfor %}
 
 ## {{ (copy.team.markdownHeading or copy.team.heading) | safe }}
-{% for member in copy.team.members %}{%- set media = site.team[member.id] %}
-- **{{ member.name | safe }}** — {{ member.role | safe }}{% if media and (media.website or media.instagram) %} — {% if media.website %}[{{ copy.team.portfolioLabel | safe }}]({{ media.website | safe }}){% endif %}{% if media.website and media.instagram %} · {% endif %}{% if media.instagram %}[{{ copy.team.instagramLabel | safe }}]({{ media.instagram | safe }}){% endif %}{% endif %}
+{% for member in team.members %}{%- set memberName = member.name[locale] or member.name.en or member.name.ar %}{%- set memberRole = member.role[locale] or member.role.en or member.role.ar %}{%- set resolvedLinks = member.links | resolveTeamLinks(locale) %}
+- **{{ memberName | safe }}** — {{ memberRole | safe }}{% if resolvedLinks.length %} — {% for link in resolvedLinks %}[{{ link.label | safe }}]({{ link.url | safe }}){% if not loop.last %} · {% endif %}{% endfor %}{% endif %}
 {%- endfor %}
 
 ## {{ copy.contact.markdownHeading | safe }}

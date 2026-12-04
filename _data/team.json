@@ -1,0 +1,59 @@
+{
+  "members": [
+    {
+      "photo": "assets/team/bassam.png",
+      "name": {
+        "ar": "بسام العربي",
+        "en": "Bassam Alaraby"
+      },
+      "role": {
+        "ar": "مطور ويب",
+        "en": "Web Developer"
+      },
+      "links": [
+        {
+          "type": "website",
+          "url": "https://bassamalaraby.me"
+        },
+        {
+          "type": "instagram",
+          "url": "https://www.instagram.com/bsam.tarek/"
+        }
+      ]
+    },
+    {
+      "photo": "assets/team/mohamed.png",
+      "name": {
+        "ar": "محمد طارق",
+        "en": "Mohamed Tarek"
+      },
+      "role": {
+        "ar": "متخصص إعلانات",
+        "en": "Ads Specialist"
+      },
+      "links": [
+        {
+          "type": "instagram",
+          "url": "https://www.instagram.com/muhamed._.tarek20/"
+        }
+      ]
+    },
+    {
+      "photo": "assets/team/mahmoud.png",
+      "name": {
+        "ar": "محمود البلتاجي",
+        "en": "Mahmoud Elbeltagy"
+      },
+      "role": {
+        "ar": "مصمم جرافيك",
+        "en": "Graphic Designer"
+      },
+      "links": [
+        {
+          "type": "instagram",
+          "url": "https://www.instagram.com/mahmoud_elbeltagy_1/"
+        }
+      ]
+    }
+  ]
+}

@@ -161,11 +161,24 @@ test("agent-skills sha256 digest matches pitstop-site-guide.md", () => {
 test("PagesCMS data files contain required template fields", () => {
   const siteData = JSON.parse(readFileSync(new URL("_data/site.json", root), "utf8"));
   assert.ok(siteData.url && siteData.email && siteData.social?.facebook);
-  for (const id of ["bassam", "mohamed", "mahmoud"]) {
-    assert.ok(siteData.team?.[id]?.photo, `site.json missing photo for ${id}`);
+
+  const linkTypes = JSON.parse(readFileSync(new URL("_data/teamLinkTypes.json", root), "utf8"));
+  const teamData = JSON.parse(readFileSync(new URL("_data/team.json", root), "utf8"));
+  assert.ok(Array.isArray(teamData.members) && teamData.members.length >= 1, "team.json should have at least 1 member");
+  for (const [index, member] of teamData.members.entries()) {
+    assert.ok(member.photo, `team.json member #${index + 1} missing photo`);
+    assert.ok(member.name?.ar && member.name?.en, `team.json member #${index + 1} missing ar/en name`);
+    assert.ok(member.role?.ar && member.role?.en, `team.json member #${index + 1} missing ar/en role`);
+    for (const link of member.links || []) {
+      assert.ok(link.type && linkTypes[link.type], `team.json member #${index + 1} has unknown link type "${link.type}"`);
+      assert.ok(link.url, `team.json member #${index + 1} link "${link.type}" missing url`);
+    }
   }
 
-  for (const locale of ["ar", "en"]) {
+  for (const [locale, page, mdPage] of [
+    ["ar", "index.html", "index.md"],
+    ["en", "en/index.html", "en/index.md"],
+  ]) {
     const data = JSON.parse(readFileSync(new URL(`_data/${locale}.json`, root), "utf8"));
     assert.ok(data.meta?.title && data.meta?.description);
     assert.ok(data.hero?.heading && data.hero?.lede);
@@ -178,7 +191,14 @@ test("PagesCMS data files contain required template fields", () => {
       `${locale}.json lane ids must match the Worker's lane list`,
     );
     assert.equal(data.pitStop?.stages?.length, 4, `${locale}.json should have 4 stages`);
-    assert.equal(data.team?.members?.length, 3, `${locale}.json should have 3 team members`);
+    assert.ok(data.team?.heading, `${locale}.json missing team heading`);
     assert.ok(data.contact?.form?.laneHelp, `${locale}.json missing the "not sure" lane option`);
+
+    const html = read(page);
+    const md = read(mdPage);
+    for (const member of teamData.members) {
+      assert.ok(html.includes(member.name[locale]), `${page} missing team member ${member.name[locale]}`);
+      assert.ok(md.includes(member.name[locale]), `${mdPage} missing team member ${member.name[locale]}`);
+    }
   }
 });

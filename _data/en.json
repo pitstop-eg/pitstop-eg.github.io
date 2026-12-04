@@ -91,26 +91,7 @@
   },
   "team": {
     "heading": "PitStop Team",
-    "markdownHeading": "The Team",
-    "portfolioLabel": "Portfolio",
-    "instagramLabel": "Instagram",
-    "members": [
-      {
-        "id": "bassam",
-        "name": "Bassam Alaraby",
-        "role": "Web Developer"
-      },
-      {
-        "id": "mohamed",
-        "name": "Mohamed Tarek",
-        "role": "Ads Specialist"
-      },
-      {
-        "id": "mahmoud",
-        "name": "Mahmoud Elbeltagy",
-        "role": "Graphic Designer"
-      }
-    ]
+    "markdownHeading": "The Team"
   },
   "contact": {
     "heading": "Got a project or an idea?",

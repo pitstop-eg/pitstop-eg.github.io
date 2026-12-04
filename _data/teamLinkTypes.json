@@ -1,0 +1,54 @@
+{
+  "website": {
+    "icon": "ri-global-line",
+    "label": { "ar": "الموقع الشخصي", "en": "Portfolio" }
+  },
+  "instagram": {
+    "icon": "ri-instagram-line",
+    "label": { "ar": "إنستجرام", "en": "Instagram" }
+  },
+  "facebook": {
+    "icon": "ri-facebook-fill",
+    "label": { "ar": "فيسبوك", "en": "Facebook" }
+  },
+  "tiktok": {
+    "icon": "ri-tiktok-fill",
+    "label": { "ar": "تيك توك", "en": "TikTok" }
+  },
+  "linkedin": {
+    "icon": "ri-linkedin-box-fill",
+    "label": { "ar": "لينكدإن", "en": "LinkedIn" }
+  },
+  "behance": {
+    "icon": "ri-behance-fill",
+    "label": { "ar": "بيهانس", "en": "Behance" }
+  },
+  "dribbble": {
+    "icon": "ri-dribbble-line",
+    "label": { "ar": "دريبل", "en": "Dribbble" }
+  },
+  "github": {
+    "icon": "ri-github-fill",
+    "label": { "ar": "جيت هاب", "en": "GitHub" }
+  },
+  "youtube": {
+    "icon": "ri-youtube-fill",
+    "label": { "ar": "يوتيوب", "en": "YouTube" }
+  },
+  "x": {
+    "icon": "ri-twitter-x-line",
+    "label": { "ar": "إكس", "en": "X" }
+  },
+  "whatsapp": {
+    "icon": "ri-whatsapp-line",
+    "label": { "ar": "واتساب", "en": "WhatsApp" }
+  },
+  "email": {
+    "icon": "ri-mail-line",
+    "label": { "ar": "إيميل", "en": "Email" }
+  },
+  "other": {
+    "icon": "ri-links-line",
+    "label": { "ar": "رابط", "en": "Link" }
+  }
+}

@@ -1,11 +1,6 @@
 media:
-  - name: team
-    label: Team Photos
-    input: assets/team
-    output: assets/team
-    categories: [image]
-  - name: brand
-    label: Brand & Meta Assets
+  - name: assets
+    label: Brand & Media Assets
     input: assets
     output: assets
     categories: [image]
@@ -13,6 +8,7 @@ media:
 content:
   - name: site
     label: Shared Settings
+    icon: settings
     type: file
     path: _data/site.json
     fields:
@@ -32,12 +28,12 @@ content:
         label: Logo
         type: image
         options:
-          media: brand
+          media: assets
       - name: ogImage
         label: Social Preview Image
         type: image
         options:
-          media: brand
+          media: assets
       - name: social
         label: Social Links
         type: object
@@ -51,52 +47,97 @@ content:
           - name: tiktok
             label: TikTok URL
             type: string
-      - name: team
-        label: Team Photos & Links
+
+  - name: team
+    label: Team Members
+    icon: users
+    type: file
+    path: _data/team.json
+    fields:
+      - name: members
+        label: Members
         type: object
+        list:
+          min: 1
+          collapsible:
+            collapsed: true
+            summary: "{index}. {name.en} — {role.en}"
         fields:
-          - name: bassam
-            label: Bassam Alaraby
+          - name: photo
+            label: Photo
+            type: image
+            options:
+              media: assets
+              path: team
+          - name: name
+            label: Name
             type: object
             fields:
-              - name: photo
-                label: Photo
-                type: image
-                options:
-                  media: team
-              - name: website
-                label: Portfolio URL
+              - name: ar
+                label: Arabic Name
                 type: string
-              - name: instagram
-                label: Instagram URL
+                required: true
+              - name: en
+                label: English Name
                 type: string
-          - name: mohamed
-            label: Mohamed Tarek
+                required: true
+          - name: role
+            label: Role
             type: object
             fields:
-              - name: photo
-                label: Photo
-                type: image
-                options:
-                  media: team
-              - name: instagram
-                label: Instagram URL
+              - name: ar
+                label: Arabic Role
                 type: string
-          - name: mahmoud
-            label: Mahmoud Elbeltagy
+                required: true
+              - name: en
+                label: English Role
+                type: string
+                required: true
+          - name: links
+            label: Links
             type: object
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{type} — {url}"
             fields:
-              - name: photo
-                label: Photo
-                type: image
+              - name: type
+                label: Platform / Icon
+                type: select
+                required: true
                 options:
-                  media: team
-              - name: instagram
-                label: Instagram URL
+                  values:
+                    - { value: website, label: "Portfolio / Website (Globe)" }
+                    - { value: instagram, label: "Instagram" }
+                    - { value: facebook, label: "Facebook" }
+                    - { value: tiktok, label: "TikTok" }
+                    - { value: linkedin, label: "LinkedIn" }
+                    - { value: behance, label: "Behance" }
+                    - { value: dribbble, label: "Dribbble" }
+                    - { value: github, label: "GitHub" }
+                    - { value: youtube, label: "YouTube" }
+                    - { value: x, label: "X (Twitter)" }
+                    - { value: whatsapp, label: "WhatsApp" }
+                    - { value: email, label: "Email" }
+                    - { value: other, label: "Other Link" }
+              - name: url
+                label: URL
                 type: string
+                required: true
+              - name: label
+                label: Custom Label (Optional — overrides default)
+                type: object
+                fields:
+                  - name: ar
+                    label: Arabic Label
+                    type: string
+                  - name: en
+                    label: English Label
+                    type: string
 
   - name: ar
     label: Arabic Page (/)
+    icon: file-text
     type: file
     path: _data/ar.json
     fields:
@@ -174,7 +215,10 @@ content:
           - name: items
             label: Lanes
             type: object
-            list: true
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{number} — {title}"
             fields:
               - name: id
                 label: Lane ID
@@ -209,7 +253,10 @@ content:
           - name: stages
             label: Stages
             type: object
-            list: true
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{index}. {title}"
             fields:
               - name: title
                 label: Stage Title
@@ -224,29 +271,6 @@ content:
           - name: heading
             label: Section Heading
             type: string
-          - name: portfolioLabel
-            label: Portfolio Link Label
-            type: string
-          - name: instagramLabel
-            label: Instagram Link Label
-            type: string
-          - name: members
-            label: Team Members
-            type: object
-            list: true
-            fields:
-              - name: id
-                label: Member ID (bassam, mohamed, mahmoud)
-                type: string
-                required: true
-              - name: name
-                label: Name
-                type: string
-                required: true
-              - name: role
-                label: Role
-                type: string
-                required: true
       - name: contact
         label: Contact & Brief Form
         type: object
@@ -368,6 +392,7 @@ content:
 
   - name: en
     label: English Page (/en/)
+    icon: globe
     type: file
     path: _data/en.json
     fields:
@@ -445,7 +470,10 @@ content:
           - name: items
             label: Lanes
             type: object
-            list: true
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{number} — {title}"
             fields:
               - name: id
                 label: Lane ID
@@ -480,7 +508,10 @@ content:
           - name: stages
             label: Stages
             type: object
-            list: true
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{index}. {title}"
             fields:
               - name: title
                 label: Stage Title
@@ -498,29 +529,6 @@ content:
           - name: markdownHeading
             label: Markdown Mirror Heading
             type: string
-          - name: portfolioLabel
-            label: Portfolio Link Label
-            type: string
-          - name: instagramLabel
-            label: Instagram Link Label
-            type: string
-          - name: members
-            label: Team Members
-            type: object
-            list: true
-            fields:
-              - name: id
-                label: Member ID (bassam, mohamed, mahmoud)
-                type: string
-                required: true
-              - name: name
-                label: Name
-                type: string
-                required: true
-              - name: role
-                label: Role
-                type: string
-                required: true
       - name: contact
         label: Contact & Brief Form
         type: object
