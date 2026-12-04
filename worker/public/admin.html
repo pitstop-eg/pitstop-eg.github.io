@@ -1,337 +1,464 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0A0F15">
 <title>Brief Inbox · PitStop</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
     --red: #D81316;
     --red-deep: #A11F1D;
     --yellow: #FDBC07;
     --asphalt: #0A0F15;
-    --asphalt-soft: #141C26;
-    --paper: #F1EEEB;
     --track: #625D5E;
-    --rule: #D8D2CC;
-    --white: #FFFFFF;
+    --paper: #F1EEEB;
   }
 
-  *, *::before, *::after {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-  }
-
+  *, *::before, *::after { box-sizing: border-box; margin: 0; }
   [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
 
-  ::selection {
-    background: var(--yellow);
-    color: var(--asphalt);
-  }
+  ::selection { background: var(--yellow); color: var(--asphalt); }
 
   body {
+    font-family: "Cairo", Tahoma, Arial, sans-serif;
     background: var(--paper);
     color: var(--asphalt);
-    font-family: Cairo, Tahoma, Arial, sans-serif;
-    font-size: 1rem;
-    line-height: 1.75;
+    line-height: 1.8;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
     -webkit-font-smoothing: antialiased;
   }
 
   a { color: inherit; text-decoration: none; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 1.25rem; }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 3px solid var(--red-deep);
+    outline-offset: 3px;
+  }
 
   /* =====================
      HEADER (ASPHALT)
   ===================== */
   .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
     background: var(--asphalt);
     color: var(--paper);
-    border-bottom: 3px solid var(--red);
   }
 
-  .nav-bar {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 14px 20px;
+  .site-header .wrap {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: .5rem 2rem;
+    padding: 1.1rem 1.25rem;
   }
 
-  .nav-brand {
-    font-weight: 700;
-    font-size: 1.15rem;
-    letter-spacing: 0.04em;
-    color: var(--white);
-  }
+  .brand { display: inline-flex; flex: none; }
+  .brand img { display: block; height: 28px; width: auto; }
 
-  .nav-brand .dot {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    background: var(--red);
-    margin-inline-end: 8px;
-    vertical-align: middle;
-  }
-
-  .nav-sep {
-    color: var(--track);
-  }
-
-  .nav-current {
-    font-size: 0.9rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--yellow);
-  }
-
-  .nav-actions {
-    margin-inline-start: auto;
+  .site-nav {
     display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1.5rem;
     align-items: center;
-    gap: 14px;
   }
 
-  .nav-link {
-    font-size: 0.9rem;
-    font-weight: 600;
+  .site-nav a {
     color: var(--paper);
-    opacity: 0.85;
+    font-weight: 600;
+    font-size: .98rem;
   }
 
-  .nav-link:hover {
-    color: var(--yellow);
-    opacity: 1;
+  .site-nav a:hover { color: var(--yellow); }
+  .site-nav a[aria-current="page"] { color: var(--yellow); }
+
+  .header-end {
+    display: flex;
+    align-items: center;
+    margin-inline-start: auto;
   }
 
-  /* =====================
-     MAIN
-  ===================== */
-  main {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 40px 20px 80px;
-  }
+  .site-header .btn { flex: none; }
 
-  h1 {
-    font-size: clamp(1.9rem, 4vw, 2.5rem);
-    font-weight: 700;
-    line-height: 1.25;
-    color: var(--asphalt);
-  }
-
-  .label {
-    font-size: 0.9rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--track);
+  .site-header a:focus-visible,
+  .site-header button:focus-visible,
+  .dark-band a:focus-visible,
+  .dark-band button:focus-visible {
+    outline-color: var(--yellow);
   }
 
   /* =====================
-     BUTTONS & INPUTS
+     BUTTONS
   ===================== */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    font-family: inherit;
-    font-size: 0.95rem;
-    font-weight: 700;
+    gap: .6rem;
+    padding: .5rem 1.4rem;
     background: var(--red);
-    color: var(--white);
+    color: #fff;
+    text-decoration: none;
+    font: inherit;
+    font-weight: 700;
     border: 0;
     border-radius: 4px;
-    padding: 10px 20px;
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: background-color .25s ease, transform .35s cubic-bezier(.16,1,.3,1);
   }
 
   .btn:hover { background: var(--red-deep); }
+
+  .btn svg {
+    width: 1.15em;
+    height: 1.15em;
+    flex: none;
+    transition: transform .35s cubic-bezier(.16,1,.3,1);
+  }
+
+  .btn:hover svg { transform: translateX(4px); }
 
   .btn-outline {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-family: inherit;
-    font-size: 0.9rem;
+    gap: .5rem;
+    font: inherit;
     font-weight: 700;
     background: transparent;
     color: var(--asphalt);
-    border: 2px solid var(--asphalt);
+    border: 1px solid rgba(10, 15, 21, .35);
     border-radius: 4px;
-    padding: 8px 16px;
+    padding: .5rem 1.25rem;
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease;
   }
 
-  .btn-outline:not(:disabled):hover,
-  .btn-outline[aria-pressed="true"] {
+  .btn-outline:not(:disabled):hover {
     background: var(--asphalt);
+    border-color: var(--asphalt);
     color: var(--paper);
   }
 
   .btn-outline:disabled {
-    opacity: 0.4;
+    opacity: .4;
     cursor: not-allowed;
+  }
+
+  .btn-danger {
+    color: var(--red-deep);
+    border-color: rgba(161, 31, 29, .45);
   }
 
   .btn-danger:not(:disabled):hover {
     background: var(--red);
     border-color: var(--red);
-    color: var(--white);
+    color: #fff;
   }
 
-  button:focus-visible,
-  a:focus-visible,
-  input:focus-visible {
-    outline: 3px solid var(--red-deep);
-    outline-offset: 2px;
+  .btn-dark-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    font: inherit;
+    font-weight: 700;
+    background: transparent;
+    color: var(--paper);
+    border: 1px solid rgba(241, 238, 235, .35);
+    border-radius: 4px;
+    padding: .45rem 1.1rem;
+    cursor: pointer;
+    transition: border-color .2s ease, color .2s ease;
   }
 
-  .site-header a:focus-visible,
-  .site-header button:focus-visible,
-  .dark-band a:focus-visible {
-    outline-color: var(--yellow);
+  .btn-dark-outline:hover {
+    border-color: var(--yellow);
+    color: var(--yellow);
   }
 
   /* =====================
-     STATUS NOTE
+     MAIN & STATUS
   ===================== */
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .status-wrap {
+    padding-top: 1.5rem;
+  }
+
   .note {
     font-size: 1rem;
-    color: var(--track);
+    color: var(--asphalt);
     border-inline-start: 3px solid var(--red);
-    padding: 10px 14px;
-    background: var(--white);
-    margin-bottom: 24px;
+    padding: .75rem 1rem;
+    background: rgba(216, 19, 16, .06);
   }
 
   .note.is-error {
+    background: rgba(216, 19, 16, .12);
     color: var(--red-deep);
     font-weight: 600;
   }
 
-  /* =====================
-     LOGIN
-  ===================== */
-  .login {
-    max-width: 420px;
-    margin: 24px auto 0;
-    background: var(--white);
-    border-top: 3px solid var(--red);
-    padding: 32px 28px;
+  .label {
+    font-size: .85rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--track);
   }
 
-  .badge {
-    display: inline-block;
+  /* =====================
+     LOGIN (ASPHALT BAND)
+  ===================== */
+  .login-band {
+    flex: 1;
     background: var(--asphalt);
-    color: var(--yellow);
-    font-size: 0.85rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    padding: 4px 10px;
-    margin-bottom: 14px;
-  }
-
-  .login h1 {
-    margin-bottom: 20px;
-  }
-
-  .login form {
+    color: var(--paper);
+    position: relative;
     display: grid;
-    gap: 12px;
+    align-content: center;
+    min-height: calc(100svh - 4.25rem);
+    padding: 4.5rem 0 6.5rem;
+    color-scheme: dark;
+    caret-color: var(--yellow);
   }
 
-  .form-label {
-    font-size: 0.9rem;
+  .login-band .wrap { width: 100%; }
+
+  .tagline {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    font-size: .85rem;
+    letter-spacing: .16em;
+    font-variant-caps: small-caps;
     font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--asphalt);
   }
 
-  .form-input {
+  .checker {
+    display: inline-block;
+    vertical-align: middle;
+    flex: none;
+    width: 1.4rem;
+    height: 1.4rem;
+    margin-inline-end: .4rem;
+    background:
+      conic-gradient(var(--red) 25%, transparent 0 50%, var(--red) 0 75%, transparent 0)
+      0 0 / .7rem .7rem;
+    animation: hero-checker-spin 1.8s linear infinite;
+  }
+
+  .login-band h1 {
+    margin-top: 1rem;
+    font-size: clamp(2.1rem, 5vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -.02em;
+    max-width: 18ch;
+  }
+
+  .login-lede {
+    margin-top: .85rem;
+    opacity: .8;
+    max-width: 46ch;
+  }
+
+  .login-form {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 30rem;
+    margin-top: 2rem;
+  }
+
+  .field {
+    display: grid;
+    gap: .5rem;
+    position: relative;
+  }
+
+  .field label {
+    font-size: .92rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+  }
+
+  .field input {
+    font: inherit;
     width: 100%;
-    font-family: inherit;
-    font-size: 1rem;
-    padding: 10px 14px;
-    border: 2px solid var(--asphalt);
-    border-radius: 4px;
-    background: var(--paper);
-    color: var(--asphalt);
+    padding: .85rem .9rem;
+    color: var(--paper);
+    background: rgba(241, 238, 235, .05);
+    border: 0;
+    border-bottom: 2px solid rgba(241, 238, 235, .3);
+    border-radius: 0;
+    transition: border-color .46s, background-color .3s;
   }
 
-  .login .btn {
+  .field input:focus {
+    border-bottom-color: var(--yellow);
+    background: rgba(241, 238, 235, .09);
+  }
+
+  .field input:focus-visible {
+    outline: none;
+    border-bottom-color: var(--yellow);
+  }
+
+  .field input:-webkit-autofill {
+    -webkit-text-fill-color: var(--paper);
+    -webkit-box-shadow: 0 0 0 100px var(--asphalt) inset;
+  }
+
+  .login-btn {
     width: 100%;
-    margin-top: 4px;
+    padding: 1rem;
+    font-size: 1.05rem;
+    font-weight: 800;
   }
 
-  .login .note {
-    margin-top: 8px;
-    margin-bottom: 0;
+  .login-btn:hover { transform: translateY(-2px); }
+
+  .login-error {
+    color: var(--yellow);
+    font-weight: 600;
   }
+
+  .flag {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 28px;
+    background:
+      conic-gradient(var(--paper) 25%, transparent 0 50%, var(--paper) 0 75%, transparent 0)
+      0 0 / 28px 28px;
+    animation: contact-flag 3.6s linear infinite;
+  }
+
+  @keyframes hero-checker-spin { to { transform: rotate(360deg); } }
+  @keyframes contact-flag { to { background-position: 28px 0; } }
 
   /* =====================
-     INBOX LIST
+     INBOX LIST (PAPER)
   ===================== */
+  .inbox-band {
+    padding: 3rem 0 4.5rem;
+  }
+
   .inbox-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 16px;
+    gap: .75rem 1.5rem;
     flex-wrap: wrap;
-    margin-bottom: 18px;
+    margin-bottom: 1.5rem;
+  }
+
+  .inbox-head h1 {
+    font-size: clamp(2rem, 4vw, 2.6rem);
+    font-weight: 700;
+    line-height: 1.25;
   }
 
   .filters {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 24px;
+    gap: .5rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .5rem 1.15rem;
+    border: 0;
+    border-radius: 0;
+    background: rgba(10, 15, 21, .06);
+    color: var(--asphalt);
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color .2s ease, color .2s ease;
+  }
+
+  .filter-chip:hover {
+    background: rgba(10, 15, 21, .12);
+  }
+
+  .filter-chip[aria-pressed="true"] {
+    background: var(--asphalt);
+    color: var(--paper);
   }
 
   .list {
     list-style: none;
-    border-top: 2px solid var(--asphalt);
+    padding: 0;
+    border-top: 1px solid rgba(10, 15, 21, .18);
   }
 
   .row {
+    position: relative;
     display: grid;
-    grid-template-columns: 14px minmax(0, 1fr);
-    gap: 14px;
+    grid-template-columns: .75rem minmax(0, 1fr);
+    gap: .9rem;
     align-items: start;
-    padding: 18px 14px;
-    border-bottom: 1px solid var(--rule);
-    border-top: 3px solid transparent;
-    background: var(--paper);
-    transition: background-color 0.15s ease, border-top-color 0.15s ease;
+    padding: 1.25rem .5rem;
+    border-bottom: 1px solid rgba(10, 15, 21, .18);
+    transition: background-color .25s ease;
   }
 
-  .row:hover {
-    background: var(--white);
-    border-top-color: var(--red);
+  .row::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    top: -1px;
+    width: 100%;
+    height: 3px;
+    background: var(--red);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .35s cubic-bezier(.2, .7, .2, 1);
   }
 
-  .row.unread {
-    background: var(--white);
+  .row:hover::before,
+  .row:focus-visible::before {
+    transform: scaleX(1);
+  }
+
+  .row:hover,
+  .row:focus-visible {
+    background: rgba(216, 19, 16, .06);
   }
 
   .row-dot {
-    width: 10px;
-    height: 10px;
-    margin-top: 10px;
-    background: var(--red);
-    border-radius: 2px;
+    width: .65rem;
+    height: .65rem;
+    margin-top: .48rem;
+    border-radius: 0;
+    background: conic-gradient(var(--red) 0 25%, transparent 0 50%, var(--red) 0 75%, transparent 0);
   }
 
   .row:not(.unread) .row-dot {
@@ -341,261 +468,336 @@
   .row-body {
     min-width: 0;
     display: grid;
-    gap: 4px;
-  }
-
-  .row-top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
+    gap: .25rem;
   }
 
   .row-brand {
-    font-size: 1.2rem;
+    font-size: clamp(1.15rem, 2.2vw, 1.35rem);
     font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -.015em;
     color: var(--asphalt);
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
   }
 
   .row.unread .row-brand {
     color: var(--red);
   }
 
-  .row-lanes {
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--track);
-  }
-
   .row-meta {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px 12px;
+    align-items: baseline;
+    gap: .5ch;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
     font-size: 1rem;
+    line-height: 1.5;
     color: var(--track);
   }
 
-  .row-lang {
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--asphalt);
+  .row-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .row-sep,
+  .row-date {
+    flex: 0 0 auto;
+  }
+
+  .inbox-band .note {
+    margin-top: 1.25rem;
   }
 
   .pagination {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-top: 24px;
+    gap: 1rem;
+    margin-top: 1.75rem;
   }
 
   /* =====================
-     DETAIL VIEW
+     DETAIL VIEW (ASPHALT -> PAPER)
   ===================== */
-  .back {
-    margin-bottom: 20px;
+  .detail-band {
+    background: var(--asphalt);
+    color: var(--paper);
+    padding: 2rem 0 2.25rem;
   }
 
   .detail-title {
-    margin-bottom: 18px;
+    margin-top: 1.15rem;
+    font-size: clamp(2rem, 4vw, 2.6rem);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+    color: var(--paper);
     overflow-wrap: anywhere;
   }
 
-  .detail-card {
-    background: var(--white);
-    border: 2px solid var(--asphalt);
-  }
-
-  .card-head {
-    background: var(--asphalt);
-    color: var(--paper);
-    padding: 12px 20px;
+  .detail-meta-bar {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px 16px;
-    font-size: 0.9rem;
+    align-items: center;
+    gap: .3rem .7rem;
+    margin-top: .65rem;
+    font-size: .85rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: .12em;
     text-transform: uppercase;
   }
 
   .card-state {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: .55rem;
+    color: rgba(241, 238, 235, .75);
   }
 
   .card-dot {
-    width: 9px;
-    height: 9px;
+    width: .6rem;
+    height: .6rem;
+    border-radius: 0;
     background: var(--yellow);
-    border-radius: 2px;
   }
 
-  .card-state:not(.is-unread) .card-dot {
-    display: none;
+  .card-state:not(.is-unread) .card-dot { display: none; }
+  .card-state.is-unread { color: var(--yellow); }
+
+  .detail-meta-sep { opacity: .45; }
+
+  .detail-meta-bar time,
+  .detail-meta-page { opacity: .8; }
+
+  .detail-content {
+    padding: 2.5rem 0 4.5rem;
   }
 
-  .card-state.is-unread {
-    color: var(--yellow);
+  .detail-surface {
+    max-width: 44rem;
   }
 
-  .detail-body {
-    padding: 24px 24px 28px;
-  }
-
-  .detail-grid {
+  .detail-header {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 16px 24px;
-    padding-bottom: 20px;
-    border-bottom: 2px solid var(--rule);
+    gap: .25rem;
   }
 
-  .meta-item dt {
-    font-size: 0.85rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  .detail-who,
+  .detail-scope {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .15rem .6rem;
+    font-size: 1rem;
+    line-height: 1.6;
     color: var(--track);
   }
 
-  .meta-item dd {
-    font-size: 1rem;
-    font-weight: 600;
+  .detail-who strong {
+    font-weight: 700;
     color: var(--asphalt);
+  }
+
+  .detail-header a {
+    color: var(--red-deep);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: .2em;
     overflow-wrap: anywhere;
   }
 
-  .meta-item a {
-    color: var(--red-deep);
-    text-decoration: underline;
-    text-underline-offset: 3px;
+  .detail-header a:hover { color: var(--red); }
+
+  .detail-line-item::before {
+    content: "·";
+    margin-inline-end: .6rem;
+    color: var(--track);
+    opacity: .6;
   }
 
   .brief-message {
-    margin-top: 20px;
-    font-size: 1.05rem;
-    line-height: 1.85;
-    max-width: 65ch;
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 3px solid var(--red);
+    font-size: 1rem;
+    line-height: 1.8;
     white-space: pre-wrap;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
 
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 28px;
+    align-items: center;
+    gap: .75rem;
+    margin-top: 2.5rem;
   }
 
-  @media (max-width: 48rem) {
-    main { padding: 28px 16px 56px; }
-    .detail-body { padding: 18px; }
-    .login { padding: 24px 18px; }
+  .actions .btn { padding: .65rem 1.5rem; }
+
+  @media (min-width: 48rem) {
+    .actions .btn-danger {
+      margin-inline-start: auto;
+    }
+  }
+
+  /* =====================
+     RESPONSIVE & ACCESSIBILITY
+  ===================== */
+  @media (max-width: 47.99rem) {
+    .site-header .wrap { gap: .5rem 1.25rem; }
+    .inbox-band { padding: 2.25rem 0 3.5rem; }
+    .inbox-head { flex-direction: column; align-items: flex-start; gap: .25rem; }
+    .detail-band { padding: 1.75rem 0 2.25rem; }
+    .detail-content { padding: 2rem 0 3.5rem; }
     .actions { flex-direction: column; align-items: stretch; }
+    .actions .btn,
+    .actions .btn-outline { min-height: 44px; }
+  }
+
+  @media (pointer: coarse) {
+    .filter-chip,
+    .pagination .btn-outline,
+    .btn-dark-outline,
+    .actions .btn,
+    .actions .btn-outline,
+    .site-nav a,
+    .site-header .btn {
+      min-block-size: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .checker,
+    .flag { animation: none; }
+
+    .btn,
+    .btn svg,
+    .btn-outline,
+    .btn-dark-outline,
+    .filter-chip,
+    .row,
+    .row::before,
+    .field input {
+      transition: none;
+    }
+
+    .login-btn:hover,
+    .btn:hover svg {
+      transform: none;
+    }
   }
 </style>
 </head>
 <body>
+
 <header class="site-header dark-band">
-  <div class="nav-bar">
-    <a class="nav-brand" href="/admin"><span class="dot" aria-hidden="true"></span>PITSTOP</a>
-    <span class="nav-sep" aria-hidden="true">/</span>
-    <span class="nav-current">Brief Inbox</span>
-    <div class="nav-actions">
-      <a class="nav-link" href="https://pitstop-eg.github.io/" target="_blank" rel="noopener noreferrer">Site</a>
+  <div class="wrap">
+    <a class="brand" href="/admin">
+      <img src="/assets/logo-white.png" alt="PitStop" width="78" height="28">
+    </a>
+    <nav class="site-nav" aria-label="Dashboard navigation">
+      <a href="https://pitstop-eg.github.io/" target="_blank" rel="noopener noreferrer">PitStop site</a>
+    </nav>
+    <div class="header-end">
       <button id="logout" class="btn" type="button" hidden>Log out</button>
     </div>
   </div>
 </header>
 
 <main>
-  <p id="status" class="note" role="status" aria-live="polite" hidden></p>
+  <div id="status-wrap" class="wrap status-wrap" hidden>
+    <p id="status" class="note" role="status" aria-live="polite" hidden></p>
+  </div>
 
-  <section id="login-view" class="login" hidden>
-    <p class="badge">Pit Crew Only</p>
-    <h1>Sign in</h1>
-    <form id="login-form">
-      <label class="form-label" for="password">Password</label>
-      <input class="form-input" id="password" name="password" type="password" autocomplete="current-password" required>
-      <button class="btn" type="submit">Enter</button>
-      <p id="login-error" class="note is-error" role="alert" hidden></p>
-    </form>
+  <section id="login-view" class="login-band dark-band" hidden>
+    <div class="wrap">
+      <p class="tagline" dir="ltr" lang="en"><span class="checker" aria-hidden="true"></span>Pit Crew Only</p>
+      <h1>Brief Inbox</h1>
+      <p class="login-lede">Sign in with the team password to review incoming brand briefs.</p>
+      <form id="login-form" class="login-form">
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn login-btn" type="submit">Enter <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16.1716 10.9999L10.8076 5.63589L12.2218 4.22168L20 11.9999L12.2218 19.778L10.8076 18.3638L16.1716 12.9999H4V10.9999H16.1716Z"/></svg></button>
+        <p id="login-error" class="login-error" role="alert" hidden></p>
+      </form>
+    </div>
+    <div class="flag" aria-hidden="true"></div>
   </section>
 
-  <section id="inbox-view" hidden>
-    <div class="inbox-head">
-      <h1>Brief Inbox</h1>
-      <p id="count" class="label"></p>
+  <section id="inbox-view" class="inbox-band" hidden>
+    <div class="wrap">
+      <div class="inbox-head">
+        <h1>Brief Inbox</h1>
+        <p id="count" class="label"></p>
+      </div>
+      <div class="filters" role="group" aria-label="Filter briefs">
+        <button class="filter-chip" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="filter-chip" type="button" data-filter="unread" aria-pressed="false">Unread</button>
+        <button class="filter-chip" type="button" data-filter="read" aria-pressed="false">Read</button>
+      </div>
+      <ul id="list" class="list"></ul>
+      <p id="empty" class="note" hidden>No briefs yet.</p>
+      <nav id="pagination" class="pagination" aria-label="Pagination">
+        <button id="prev-page" class="btn-outline" type="button" disabled>Previous</button>
+        <p id="page-label" class="label" aria-live="polite"></p>
+        <button id="next-page" class="btn-outline" type="button" disabled>Next</button>
+      </nav>
     </div>
-    <div class="filters" role="group" aria-label="Filter briefs">
-      <button class="btn-outline" type="button" data-filter="all" aria-pressed="true">All</button>
-      <button class="btn-outline" type="button" data-filter="unread" aria-pressed="false">Unread</button>
-      <button class="btn-outline" type="button" data-filter="read" aria-pressed="false">Read</button>
-    </div>
-    <ul id="list" class="list"></ul>
-    <p id="empty" class="note" hidden>No briefs yet.</p>
-    <nav id="pagination" class="pagination" aria-label="Pagination">
-      <button id="prev-page" class="btn-outline" type="button" disabled>Previous</button>
-      <p id="page-label" class="label" aria-live="polite"></p>
-      <button id="next-page" class="btn-outline" type="button" disabled>Next</button>
-    </nav>
   </section>
 
   <section id="detail-view" hidden>
-    <button id="back" class="btn-outline back" type="button">&larr; Brief Inbox</button>
-    <h1 id="detail-brand" class="detail-title" dir="auto"></h1>
-    <article class="detail-card">
-      <header class="card-head dark-band">
-        <span id="detail-state" class="card-state">
-          <span class="card-dot" aria-hidden="true"></span>
-          <span id="detail-state-label">Unread</span>
-        </span>
-        <time id="detail-date"></time>
-      </header>
-      <div class="detail-body">
-        <dl class="detail-grid">
-          <div class="meta-item">
-            <dt>Name</dt>
-            <dd id="detail-name" dir="auto"></dd>
-          </div>
-          <div class="meta-item">
-            <dt>Phone</dt>
-            <dd><a id="detail-phone" dir="ltr"></a></dd>
-          </div>
-          <div class="meta-item">
-            <dt>Lanes</dt>
-            <dd id="detail-lanes"></dd>
-          </div>
-          <div class="meta-item" id="detail-budget-wrap">
-            <dt>Budget</dt>
-            <dd id="detail-budget" dir="auto"></dd>
-          </div>
-          <div class="meta-item" id="detail-email-wrap">
-            <dt>Email</dt>
-            <dd><a id="detail-email" dir="ltr"></a></dd>
-          </div>
-          <div class="meta-item">
-            <dt>Page</dt>
-            <dd id="detail-page"></dd>
-          </div>
-        </dl>
-        <div id="detail-message" class="brief-message" dir="auto"></div>
-        <div class="actions">
-          <a id="call-btn" class="btn">Call</a>
-          <a id="reply-btn" class="btn-outline">Email</a>
-          <button id="toggle-read" class="btn-outline" type="button">Mark read</button>
-          <button id="delete" class="btn-outline btn-danger" type="button">Delete</button>
+    <div class="detail-band dark-band">
+      <div class="wrap">
+        <button id="back" class="btn-dark-outline" type="button">&larr; Brief Inbox</button>
+        <h1 id="detail-brand" class="detail-title" dir="auto"></h1>
+        <div class="detail-meta-bar">
+          <span id="detail-state" class="card-state">
+            <span class="card-dot" aria-hidden="true"></span>
+            <span id="detail-state-label">Unread</span>
+          </span>
+          <span class="detail-meta-sep" aria-hidden="true">·</span>
+          <time id="detail-date"></time>
+          <span class="detail-meta-sep" aria-hidden="true">·</span>
+          <span id="detail-page" class="detail-meta-page"></span>
         </div>
       </div>
-    </article>
+    </div>
+    <div class="detail-content">
+      <div class="wrap">
+        <article class="detail-surface">
+          <div class="detail-header">
+            <p class="detail-who">
+              <strong id="detail-name" dir="auto"></strong>
+              <span class="detail-line-item"><a id="detail-phone" dir="ltr"></a></span>
+              <span id="detail-email-wrap" class="detail-line-item"><a id="detail-email" dir="ltr"></a></span>
+            </p>
+            <p class="detail-scope">
+              <span id="detail-lanes"></span>
+              <span id="detail-budget-wrap" class="detail-line-item"><span id="detail-budget" dir="auto"></span></span>
+            </p>
+          </div>
+          <div id="detail-message" class="brief-message" dir="auto"></div>
+          <div class="actions">
+            <a id="call-btn" class="btn">Call</a>
+            <a id="reply-btn" class="btn-outline">Email</a>
+            <button id="toggle-read" class="btn-outline" type="button">Mark read</button>
+            <button id="delete" class="btn-outline btn-danger" type="button">Delete</button>
+          </div>
+        </article>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -608,6 +810,7 @@
   var logoutButton = document.getElementById("logout");
   var loginError = document.getElementById("login-error");
   var statusLine = document.getElementById("status");
+  var statusWrap = document.getElementById("status-wrap");
   var filter = "all";
   var page = 1;
   var pendingLoads = 0;
@@ -617,6 +820,7 @@
     statusLine.textContent = message || "";
     statusLine.classList.toggle("is-error", Boolean(isError));
     statusLine.hidden = !message;
+    statusWrap.hidden = !message;
   }
 
   function show(name) {
@@ -624,9 +828,12 @@
     logoutButton.hidden = name === "login";
   }
 
-  function formatDate(value) {
+  function formatDate(value, compact) {
     var date = new Date(value);
-    return isNaN(date) ? value : date.toLocaleString();
+    if (isNaN(date)) return value;
+    return compact
+      ? date.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })
+      : date.toLocaleString();
   }
 
   function currentBriefId() {
@@ -687,41 +894,31 @@
       var body = document.createElement("span");
       body.className = "row-body";
 
-      var top = document.createElement("span");
-      top.className = "row-top";
-
       var brand = document.createElement("span");
       brand.className = "row-brand";
       brand.setAttribute("dir", "auto");
       brand.textContent = item.brand;
 
-      var lanes = document.createElement("span");
-      lanes.className = "row-lanes";
-      lanes.textContent = item.lanes;
-
-      top.append(brand, lanes);
-
       var meta = document.createElement("span");
       meta.className = "row-meta";
 
       var sender = document.createElement("span");
+      sender.className = "row-name";
       sender.setAttribute("dir", "auto");
       sender.textContent = item.name;
 
-      var phone = document.createElement("span");
-      phone.setAttribute("dir", "ltr");
-      phone.textContent = item.phone;
-
-      var lang = document.createElement("span");
-      lang.className = "row-lang";
-      lang.textContent = item.page === "/en" ? "EN" : "AR";
+      var sep = document.createElement("span");
+      sep.className = "row-sep";
+      sep.setAttribute("aria-hidden", "true");
+      sep.textContent = "·";
 
       var date = document.createElement("time");
+      date.className = "row-date";
       date.dateTime = item.created_at;
-      date.textContent = formatDate(item.created_at);
+      date.textContent = formatDate(item.created_at, true);
 
-      meta.append(sender, phone, lang, date);
-      body.append(top, meta);
+      meta.append(sender, sep, date);
+      body.append(brand, meta);
       link.append(dot, body);
 
       var row = document.createElement("li");
