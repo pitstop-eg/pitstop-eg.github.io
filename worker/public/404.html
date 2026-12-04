@@ -1,110 +1,169 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PitStop | Page not found (404)</title>
+<meta name="description" content="The link may be old, or there's a typo in it.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0A0F15">
-<title>Not found · PitStop</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --red: #D81316;
+    --red-deep: #A11F1D;
+    --yellow: #FDBC07;
+    --asphalt: #0A0F15;
+    --track: #625D5E;
+    --paper: #F1EEEB;
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
   body {
-    background: #0A0F15;
-    color: #F1EEEB;
-    font-family: Cairo, Tahoma, Arial, sans-serif;
-    font-size: 1rem;
-    line-height: 1.75;
+    font-family: "Cairo", Tahoma, Arial, sans-serif;
+    background: var(--asphalt);
+    color: var(--paper);
+    line-height: 1.8;
     min-height: 100svh;
     display: flex;
     flex-direction: column;
+    -webkit-font-smoothing: antialiased;
   }
-  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 1.25rem; }
+
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+  ::selection { background: var(--yellow); color: var(--asphalt); }
+
+  h1 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  /* header */
   .site-header {
-    border-bottom: 3px solid #D81316;
+    position: sticky; top: 0; z-index: 10;
+    background: var(--asphalt); color: var(--paper);
   }
-  .nav-bar {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 14px 20px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  .site-header .wrap {
+    display: flex; flex-wrap: wrap; align-items: center;
+    gap: .5rem 2rem; padding: 1.1rem 1.25rem;
   }
-  .nav-brand { font-weight: 700; font-size: 1.15rem; letter-spacing: 0.04em; color: #FFFFFF; }
-  .nav-brand .dot { display: inline-block; width: 8px; height: 8px; background: #D81316; margin-inline-end: 8px; vertical-align: middle; }
-  .nav-sep { color: #625D5E; }
-  .nav-current { font-size: 0.9rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #FDBC07; }
-  main {
-    flex: 1;
-    max-width: 960px;
-    width: 100%;
-    margin: 0 auto;
-    padding: 48px 20px;
-    display: flex;
-    align-items: center;
+  .brand { display: inline-flex; flex: none; }
+  .brand img { display: block; height: 28px; width: auto; }
+  .header-end { display: flex; align-items: center; margin-inline-start: auto; }
+  .lang-switch { color: var(--paper); text-decoration: none; font-weight: 600; }
+  .lang-switch:hover { color: var(--yellow); }
+  @media (max-width: 47.99rem) {
+    .site-header .lang-switch {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 44px; min-height: 44px;
+    }
   }
-  .error-box { max-width: 520px; }
-  .error-code {
-    font-size: clamp(3.5rem, 12vw, 5rem);
-    font-weight: 700;
-    line-height: 1;
-    color: #D81316;
-    margin-bottom: 12px;
-  }
-  h1 {
-    font-size: clamp(1.6rem, 4vw, 2.2rem);
-    font-weight: 700;
-    line-height: 1.25;
-    margin-bottom: 10px;
-  }
-  p.path {
-    color: #D7D2CE;
-    margin-bottom: 24px;
-    overflow-wrap: anywhere;
-  }
-  p.path code {
-    color: #FDBC07;
-    font-weight: 700;
-  }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+
+  /* buttons */
   .btn {
-    display: inline-block;
-    background: #D81316;
-    color: #FFFFFF;
-    font-weight: 700;
-    padding: 10px 22px;
-    border-radius: 4px;
+    display: inline-flex; align-items: center; gap: .6rem; padding: .75rem 1.9rem;
+    background: var(--red); color: #fff; text-decoration: none;
+    font: inherit; font-weight: 800; border: 0; border-radius: 4px; cursor: pointer;
+    transition: background .25s;
   }
-  .btn:hover { background: #A11F1D; }
-  .link { color: #FDBC07; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-  a:focus-visible { outline: 3px solid #FDBC07; outline-offset: 3px; }
+  .btn:hover { background: var(--red-deep); }
+  .btn svg {
+    width: 1.15em; height: 1.15em; flex: none;
+    transition: transform .35s cubic-bezier(.16,1,.3,1);
+  }
+  .btn:hover svg { transform: translateX(4px); }
+
+  /* 404 */
+  main { flex: 1; display: grid; }
+  .error {
+    background: var(--asphalt); color: var(--paper);
+    position: relative; display: grid; align-content: center;
+    min-height: calc(100svh - 4rem); padding: 5rem 0 8rem;
+  }
+  .error .wrap { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2.5rem 3.5rem; }
+  .error-sign {
+    flex: none; display: grid; place-items: center;
+    width: clamp(8.5rem, 24vw, 11rem); aspect-ratio: 1;
+    border: .55rem solid var(--red); border-radius: 50%;
+    background: var(--paper); color: var(--asphalt);
+    font-size: clamp(2.4rem, 7vw, 3.6rem); font-weight: 700; line-height: 1;
+    letter-spacing: -.02em; transform: rotate(-6deg);
+    animation: error-sign-in .8s cubic-bezier(.16,1,.3,1) both;
+  }
+  .error-body { flex: 1 1 20rem; min-width: 0; }
+  .error h1 {
+    font-size: clamp(2.1rem, 5vw, 3.6rem); line-height: 1.2; letter-spacing: -.02em;
+    max-width: 24ch; overflow-wrap: anywhere;
+    animation: hero-in .9s .12s cubic-bezier(.16,1,.3,1) both;
+  }
+  .error .lede {
+    margin-top: 1.1rem; max-width: 46ch; opacity: .8; overflow-wrap: anywhere;
+    animation: hero-in .9s .24s cubic-bezier(.16,1,.3,1) both;
+  }
+  .error-actions {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem;
+    margin-top: 2rem; animation: hero-in .9s .36s cubic-bezier(.16,1,.3,1) both;
+  }
+  .error .quiet { color: var(--paper); text-underline-offset: .2em; }
+  .error .quiet:hover { color: var(--yellow); }
+  .error .flag {
+    position: absolute; inset-inline: 0; bottom: 0; height: 28px;
+    background:
+      conic-gradient(var(--paper) 25%, transparent 0 50%, var(--paper) 0 75%, transparent 0)
+      0 0 / 28px 28px;
+    animation: contact-flag 3.6s linear infinite;
+  }
+
+  @keyframes hero-in {
+    from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+  @keyframes error-sign-in {
+    from { opacity: 0; transform: rotate(-14deg) translateY(-1.25rem) scale(.9); }
+    to { opacity: 1; transform: rotate(-6deg); }
+  }
+  @keyframes contact-flag { to { background-position: 28px 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .error-sign, .error h1, .error .lede, .error-actions, .error .flag { animation: none; }
+    .btn, .btn svg { transition: none; }
+  }
 </style>
 </head>
 <body>
+
 <header class="site-header">
-  <div class="nav-bar">
-    <a class="nav-brand" href="/admin"><span class="dot" aria-hidden="true"></span>PITSTOP</a>
-    <span class="nav-sep" aria-hidden="true">/</span>
-    <span class="nav-current">Not Found</span>
-  </div>
-</header>
-<main>
-  <div class="error-box">
-    <p class="error-code" aria-hidden="true">404</p>
-    <h1>This route isn't on the track.</h1>
-    <p class="path">No route at <code id="errorPath">this address</code>.</p>
-    <div class="actions">
-      <a class="btn" href="/admin">&larr; Back to Brief Inbox</a>
-      <a class="link" href="https://pitstop-eg.github.io/">PitStop site &rarr;</a>
+  <div class="wrap">
+    <a class="brand" href="https://pitstop-eg.github.io/">
+      <img src="/assets/logo-white.png" alt="PitStop" width="78" height="28">
+    </a>
+    <div class="header-end">
+      <a class="lang-switch" href="/admin">Brief Inbox</a>
     </div>
   </div>
+</header>
+
+<main>
+  <section class="error">
+    <div class="wrap">
+      <span class="error-sign" aria-hidden="true">404</span>
+      <div class="error-body">
+        <h1>This page isn't on the track</h1>
+        <p class="lede">The link may be old, or there's a typo in it. No problem — head back to the start and pick up from there.</p>
+        <div class="error-actions">
+          <a class="btn" href="https://pitstop-eg.github.io/">Back to the homepage <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16.1716 10.9999L10.8076 5.63589L12.2218 4.22168L20 11.9999L12.2218 19.778L10.8076 18.3638L16.1716 12.9999H4V10.9999H16.1716Z"/></svg></a>
+          <a class="quiet" href="mailto:pitstop.agency.eg@gmail.com">or email us</a>
+        </div>
+      </div>
+    </div>
+    <div class="flag" aria-hidden="true"></div>
+  </section>
 </main>
-<script>
-  var path = document.getElementById("errorPath");
-  if (path && location.pathname) path.textContent = location.pathname;
-</script>
+
 </body>
 </html>
