@@ -1,7 +1,17 @@
-# Headers for the static admin shell. `_headers` only applies to asset
-# responses, so anything the Worker returns must set its own headers.
+# Headers for static worker assets. `_headers` only applies to asset
+# responses, so anything the Worker returns directly sets its own headers.
 /admin
   Cache-Control: no-store
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'
+  Content-Security-Policy: default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'
+
+/404.html
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'
+
+/assets/*
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
