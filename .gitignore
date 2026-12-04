@@ -7,3 +7,6 @@ worker/.wrangler/
 
 # Skills
 .impeccable/
+
+# Agent
+.gemini/
