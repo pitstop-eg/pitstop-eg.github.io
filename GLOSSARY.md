@@ -27,3 +27,7 @@ _Avoid_: CTA, conversion, lead form
 **Brief**:
 A project submission sent by a Brand through the contact form, capturing their contact details, selected Lanes, optional budget, and project notes.
 _Avoid_: Message, lead, ticket, inquiry
+
+**Social Post**:
+A preview card on the Our Social page linking to an original post on PitStop's Facebook, Instagram, or TikTok channels — covering both agency updates and client work.
+_Avoid_: Embed, widget, feed item, portfolio piece

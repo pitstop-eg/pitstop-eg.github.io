@@ -29,11 +29,11 @@ One team of three covers the whole digital presence across four lanes — Web & 
 ## Capabilities and Constraints
 
 - Services are exactly: Web & Systems (landing pages, multi-page websites, custom systems), Design (visual identity, social media design, print design), Ads (Meta ads), Video (short-form videos and reels). Nothing else may be claimed.
-- Static GitHub Pages built with Eleventy into `_site/` and deployed by GitHub Actions, per ADR-0002. Content is edited through PagesCMS (`_data/*.json`); the Arabic (`/`) and English (`/en/`) URLs stay separate, per ADR-0001.
-- The only backend is the standalone brief inbox Worker with its own D1 database (`pitstop-briefs`), per ADR-0003. The public site itself remains static.
+- Static GitHub Pages built with Eleventy into `_site/` and deployed by GitHub Actions, per ADR-0002. Content is edited through PagesCMS (`_data/*.json`); the Arabic (`/`, `/social/`) and English (`/en/`, `/en/social/`) URLs stay separate, per ADR-0001 and ADR-0004.
+- The only backend is the standalone Cloudflare Worker (`worker/`) with its own D1 database (`pitstop-briefs`) and R2 media cache, per ADR-0003 and ADR-0004. The public site itself remains static.
 - Cookieless Cloudflare Web Analytics, no consent banner.
 - The primary action is the brief form; email is the secondary route. With a WhatsApp business number now available, the primary action is intended to become WhatsApp, with the form kept as secondary.
-- No work/portfolio, pricing, FAQ, or testimonials at launch. There is no proof section until real proof exists.
+- No standalone portfolio/case-study gallery, pricing, FAQ, or testimonials at launch. Real agency updates and client work published on our channels appear on the Our Social page (`/social/` and `/en/social/`).
 - Deliberately open: the final typeface for Arabic and Latin (Cairo is temporary).
 - Team photos, bios, real social profile URLs, and the WhatsApp business number now exist on the team side but are not yet wired into the site.
 
@@ -62,7 +62,7 @@ One team of three covers the whole digital presence across four lanes — Web & 
 
 ## Accessibility & Inclusion
 
-- The page must work with JavaScript off: the form degrades to a normal POST, and no in-page-only content is essential.
+- The page must work with JavaScript off: the form degrades to a normal POST, the Our Social page degrades to direct links to PitStop's official social profiles, and no in-page-only content is essential.
 - Every interactive element is keyboard reachable with a visible focus state, in both text directions.
 - Legible at 320px wide, in RTL and LTR, with text that does not clip or force horizontal scroll.
 - Text on red and asphalt holds contrast; the yellow accent is used only where it stays readable.
