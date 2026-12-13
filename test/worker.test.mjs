@@ -1025,6 +1025,25 @@ test("Microlink boilerplate photo descriptions are not used as captions, and Mic
   assert.equal(sources2[0].last_error, null);
 });
 
+test("re-sync preserves the stored caption when oEmbed and Microlink both miss, without calling Microlink when already populated", async () => {
+  const existingPost = post({
+    id: `tiktok-${TT_VIDEO_ID}`, platform: "tiktok", external_id: TT_VIDEO_ID, permalink: TT_VIDEO_URL,
+    caption: "Stored caption", thumbnail_key: "tiktok-old.jpg", has_media: 1,
+  });
+  const posts = [existingPost];
+  const sources = [{ id: "src-1", url: TT_VIDEO_URL, published_at: null, last_synced_at: null, last_error: null, created_at: "2026-01-01T00:00:00.000Z" }];
+  const db = fakeSocialDb(posts, [], sources);
+  const e = socialEnv(db, fakeR2({ "tiktok-old.jpg": { body: "old", httpMetadata: { contentType: "image/jpeg" } } }));
+  const cookie = makeCookie();
+  await withFetch(tiktokFetch({ oembedBody: { version: "1.0", type: "video", embed_product_id: TT_VIDEO_ID, embed_type: "video" }, microStatus: 500 }), async (calls) => {
+    const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok/src-1/sync", cookie, {}), e);
+    assert.equal(res.status, 200);
+    assert.ok(!calls.some((u) => u.startsWith("https://api.microlink.io?")), "Microlink skipped when caption + thumbnail already stored");
+  });
+  assert.equal(existingPost.caption, "Stored caption");
+  assert.equal(existingPost.thumbnail_key, "tiktok-old.jpg");
+});
+
 test("production upsert SQL preserves editorial flags when executed against real SQLite", async (t) => {
   let DatabaseSync;
   try { ({ DatabaseSync } = await import("node:sqlite")); }

@@ -414,11 +414,14 @@ async function syncTikTokSource(env, source) {
   ).bind("tiktok", externalId).first();
   let caption = typeof oembed.title === "string" ? oembed.title : "";
   let thumbnailUrl = typeof oembed.thumbnail_url === "string" ? oembed.thumbnail_url : null;
-  if (!caption || !thumbnailUrl) {
+  // Only pay for Microlink when a field is missing everywhere; never blank a stored caption.
+  const needsMeta = (!caption && !existing?.caption) || (!thumbnailUrl && !existing?.thumbnail_key);
+  if (needsMeta) {
     const meta = await fetchMicrolinkMetadata(parsed.url);
     if (!caption) caption = meta.caption || "";
     if (!thumbnailUrl) thumbnailUrl = meta.thumbnailUrl || null;
   }
+  if (!caption) caption = existing?.caption || "";
   const thumb = await persistTikTokThumbnail(env, externalId, thumbnailUrl, existing);
   const postId = `tiktok-${externalId}`;
   await env.DB.prepare(SOCIAL_POST_UPSERT_SQL).bind(
