@@ -528,7 +528,7 @@ function fakeSocialDb(posts = [], syncRows = [], sources = []) {
             if (row) {
               Object.assign(row, { permalink, media_type: mediaType, caption, published_at: publishedAt, thumbnail_key: thumbnailKey, has_media: hasMedia, source, raw_updated_at: rawUpdatedAt });
             } else {
-              posts.push({ id, platform, external_id: externalId, permalink, media_type: mediaType, caption, published_at: publishedAt, thumbnail_key: thumbnailKey, has_media: hasMedia, is_hidden: 0, is_pinned: 0, sort_order: null, source, raw_updated_at: rawUpdatedAt, created_at: createdAt });
+              posts.push({ id, platform, external_id: externalId, permalink, media_type: mediaType, caption, published_at: publishedAt, thumbnail_key: thumbnailKey, has_media: hasMedia, is_hidden: 0, is_pinned: 0, is_archived: 0, sort_order: null, source, raw_updated_at: rawUpdatedAt, created_at: createdAt });
             }
             return { success: true, meta: { changes: 1 } };
           }
@@ -543,6 +543,24 @@ function fakeSocialDb(posts = [], syncRows = [], sources = []) {
             const index = posts.findIndex((p) => p.id === statement.args[0]);
             if (index >= 0) posts.splice(index, 1);
             return { success: true, meta: { changes: index >= 0 ? 1 : 0 } };
+          }
+          if (/UPDATE social_sync_state SET last_alert_at/i.test(sql)) {
+            const [alertAt, platform] = statement.args;
+            const row = syncRows.find((s) => s.platform === platform);
+            if (row) row.last_alert_at = alertAt;
+            return { success: true, meta: { changes: row ? 1 : 0 } };
+          }
+          if (/UPDATE social_posts SET is_archived/i.test(sql)) {
+            const [archived, id] = statement.args;
+            const row = posts.find((p) => p.id === id);
+            if (row) row.is_archived = archived;
+            return { success: true, meta: { changes: row ? 1 : 0 } };
+          }
+          if (/UPDATE social_posts SET is_hidden.*is_pinned.*is_archived/i.test(sql)) {
+            const [isHidden, isPinned, isArchived, sortOrder, id] = statement.args;
+            const row = posts.find((p) => p.id === id);
+            if (row) { row.is_hidden = isHidden; row.is_pinned = isPinned; row.is_archived = isArchived; row.sort_order = sortOrder; }
+            return { success: true, meta: { changes: row ? 1 : 0 } };
           }
           if (/UPDATE social_posts SET published_at/i.test(sql)) {
             const [publishedAt, id] = statement.args;
@@ -586,7 +604,10 @@ function fakeSocialDb(posts = [], syncRows = [], sources = []) {
             if (/WHERE permalink = \?/i.test(sql)) return posts.find((p) => p.permalink === statement.args[0]) ?? null;
             return posts.find((p) => p.id === statement.args[0]) ?? null;
           }
-          if (/FROM social_sync_state/i.test(sql)) return syncRows[0] ?? null;
+          if (/FROM social_sync_state/i.test(sql)) {
+            if (/WHERE platform/i.test(sql)) return syncRows.find((s) => s.platform === statement.args[0]) ?? null;
+            return syncRows[0] ?? null;
+          }
           return null;
         },
       };
@@ -608,7 +629,7 @@ function post(overrides = {}) {
   return {
     id: "fb-1", platform: "facebook", external_id: "111", permalink: "https://facebook.example/p1",
     media_type: "image", caption: "Launch day", published_at: "2026-12-01T10:00:00.000Z",
-    thumbnail_key: "fb-1.jpg", has_media: 1, is_hidden: 0, is_pinned: 0, sort_order: null,
+    thumbnail_key: "fb-1.jpg", has_media: 1, is_hidden: 0, is_pinned: 0, is_archived: 0, sort_order: null,
     source: "meta", raw_updated_at: null, created_at: "2026-12-01T10:00:00.000Z", ...overrides,
   };
 }
@@ -1157,6 +1178,274 @@ test("admin.html exposes TikTok curation wired to /admin/api/social/tiktok", () 
   assert.match(html, /\/admin\/api\/social\/tiktok/);
   assert.match(html, /TikTok/);
   assert.match(html, /datetime-local|Publish date/);
+});
+
+// Ticket 04: Meta Graph sync, 6-hour cron, stale fallback, Telegram alerts, workspace/archive.
+
+const META_ENV = { FB_PAGE_ID: "999", IG_USER_ID: "888", META_ACCESS_TOKEN: "meta-token" };
+
+function metaFetch({ fbStatus = 200, fbBody, igStatus = 200, igBody, thumbStatus = 200 } = {}) {
+  return (url) => {
+    if (url.startsWith("https://graph.facebook.com/") && url.includes("/posts?")) {
+      return fbStatus === 200
+        ? new Response(JSON.stringify(fbBody ?? { data: [] }), { status: 200, headers: { "Content-Type": "application/json" } })
+        : new Response(JSON.stringify({ error: { message: "FB upstream down" } }), { status: fbStatus, headers: { "Content-Type": "application/json" } });
+    }
+    if (url.startsWith("https://graph.facebook.com/") && url.includes("/media?")) {
+      return igStatus === 200
+        ? new Response(JSON.stringify(igBody ?? { data: [] }), { status: 200, headers: { "Content-Type": "application/json" } })
+        : new Response(JSON.stringify({ error: { message: "IG upstream down" } }), { status: igStatus, headers: { "Content-Type": "application/json" } });
+    }
+    if (url.startsWith("https://cdn.example/")) {
+      return thumbStatus === 200
+        ? new Response("jpeg-bytes", { status: 200, headers: { "Content-Type": "image/jpeg" } })
+        : new Response("no thumb", { status: thumbStatus });
+    }
+    if (url.startsWith("https://api.telegram.org/")) return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+    if (url.startsWith("https://www.tiktok.com/oembed") || url.startsWith("https://api.microlink.io?")) {
+      return new Response(JSON.stringify({ type: "video", title: "TT clip", thumbnail_url: "https://cdn.example/tt.jpg", embed_product_id: TT_VIDEO_ID }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+}
+
+const FB_BODY = { data: [
+  { id: "999_1", message: "FB image post", full_picture: "https://cdn.example/fb1.jpg", permalink_url: "https://facebook.example/p1", created_time: "2026-12-05T10:00:00+0000", attachments: { data: [{ media_type: "photo" }] } },
+  { id: "999_2", message: "FB text only", permalink_url: "https://facebook.example/p2", created_time: "2026-12-04T10:00:00+0000" },
+  { id: "999_3", message: "FB video", full_picture: "https://cdn.example/fb3.jpg", permalink_url: "https://facebook.example/p3", created_time: "2026-12-03T10:00:00+0000", attachments: { data: [{ media_type: "video" }] } },
+] };
+const IG_BODY = { data: [
+  { id: "178_1", caption: "IG photo", media_type: "IMAGE", media_url: "https://cdn.example/ig1.jpg", permalink: "https://instagram.example/p1", timestamp: "2026-12-05T11:00:00+0000" },
+  { id: "178_2", caption: "IG reel audio-stripped", media_type: "REELS", permalink: "https://instagram.example/p2", timestamp: "2026-12-04T11:00:00+0000" },
+  { id: "178_3", caption: "IG video", media_type: "VIDEO", thumbnail_url: "https://cdn.example/ig3.jpg", media_url: "https://cdn.example/ig3.mp4", permalink: "https://instagram.example/p3", timestamp: "2026-12-03T11:00:00+0000" },
+] };
+
+test("migration 0003 adds is_archived and cron trigger is configured", () => {
+  const sql = readFileSync(new URL("../worker/migrations/0003_add_social_archive.sql", import.meta.url), "utf8");
+  assert.match(sql, /ALTER TABLE social_posts ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0/);
+  const toml = readFileSync(new URL("../worker/wrangler.toml", import.meta.url), "utf8");
+  assert.match(toml, /crons\s*=\s*\["0 \*\/6 \* \* \*"\]/);
+});
+
+test("scheduled sync normalizes Facebook and Instagram, persists R2 thumbnails, handles missing media, and preserves editorial flags", async () => {
+  const existingFb = post({ id: "facebook-999_1", platform: "facebook", external_id: "999_1", caption: "Old", is_hidden: 1, is_pinned: 1, is_archived: 1, sort_order: 3, thumbnail_key: null, has_media: 0 });
+  const posts = [existingFb]; const syncRows = []; const sources = [];
+  const media = fakeR2();
+  const e = socialEnv(fakeSocialDb(posts, syncRows, sources), media, META_ENV);
+  await withFetch(metaFetch({ fbBody: FB_BODY, igBody: IG_BODY }), async (calls) => {
+    let waited = null;
+    await worker.scheduled({ cron: "0 */6 * * *" }, e, { waitUntil(p) { waited = p; } });
+    if (waited) await waited;
+    assert.ok(calls.some((u) => u.includes("graph.facebook.com") && u.includes("/posts?") && u.includes("FB_PAGE_ID=") === false && u.includes("999") && u.includes("access_token=meta-token")), calls.join(" | "));
+    assert.ok(calls.some((u) => u.includes("/media?") && u.includes("888")));
+  });
+  const fb1 = posts.find((p) => p.external_id === "999_1");
+  assert.equal(fb1.caption, "FB image post");
+  assert.deepEqual([fb1.is_hidden, fb1.is_pinned, fb1.is_archived, fb1.sort_order], [1, 1, 1, 3], "editorial flags preserved across upsert");
+  assert.equal(fb1.has_media, 1);
+  assert.equal(fb1.thumbnail_key, "facebook-999_1.jpg");
+  assert.equal(new TextDecoder().decode(media.map.get("facebook-999_1.jpg").body), "jpeg-bytes");
+  const fbText = posts.find((p) => p.external_id === "999_2");
+  assert.equal(fbText.caption, "FB text only");
+  assert.equal(fbText.has_media, 0);
+  assert.equal(fbText.thumbnail_key, null);
+  assert.equal(posts.find((p) => p.external_id === "999_3").media_type, "video");
+  const igReel = posts.find((p) => p.platform === "instagram" && p.external_id === "178_2");
+  assert.equal(igReel.media_type, "video");
+  assert.equal(igReel.has_media, 0, "audio-stripped reel with no media_url falls back cleanly");
+  assert.equal(igReel.thumbnail_key, null);
+  const igVideo = posts.find((p) => p.external_id === "178_3");
+  assert.equal(igVideo.thumbnail_key, "instagram-178_3.jpg", "video thumbnail_url (poster) is persisted, not the mp4");
+  assert.equal(posts.find((p) => p.external_id === "178_1").published_at, "2026-12-05T11:00:00.000Z");
+  assert.ok(syncRows.find((s) => s.platform === "facebook")?.last_success_at);
+  assert.ok(syncRows.find((s) => s.platform === "instagram")?.last_success_at);
+});
+
+test("scheduled sync isolates platforms: Facebook failure keeps stale posts, Instagram and TikTok still sync", async () => {
+  const stale = post({ id: "facebook-999_9", external_id: "999_9", caption: "Last good FB", thumbnail_key: "facebook-old.jpg", has_media: 1 });
+  const posts = [stale];
+  const sources = [{ id: "src-1", url: TT_VIDEO_URL, published_at: "2025-01-01T00:00:00.000Z", last_synced_at: null, last_error: null, created_at: "2026-01-01T00:00:00.000Z" }];
+  const syncRows = [{ platform: "facebook", last_attempt_at: "2026-12-01T00:00:00.000Z", last_success_at: "2026-12-01T00:00:00.000Z", last_error: null, last_alert_at: null }];
+  const e = socialEnv(fakeSocialDb(posts, syncRows, sources), fakeR2(), META_ENV);
+  await withFetch(metaFetch({ fbStatus: 500, igBody: IG_BODY }), async () => {
+    await worker.scheduled({}, e, {});
+  });
+  assert.equal(stale.caption, "Last good FB", "stale-on-error: prior post untouched");
+  const fbState = syncRows.find((s) => s.platform === "facebook");
+  assert.match(fbState.last_error, /500|FB upstream/);
+  assert.equal(fbState.last_success_at, "2026-12-01T00:00:00.000Z", "last success preserved on failure");
+  assert.ok(posts.some((p) => p.platform === "instagram" && p.external_id === "178_1"), "Instagram synced despite FB failure");
+  assert.ok(posts.some((p) => p.platform === "tiktok"), "TikTok synced despite FB failure");
+});
+
+test("manual POST /admin/api/social/sync syncs all platforms and sync-state readout exposes per-platform status", async () => {
+  const posts = []; const syncRows = []; const sources = [];
+  const e = socialEnv(fakeSocialDb(posts, syncRows, sources), fakeR2(), META_ENV);
+  const cookie = makeCookie();
+  assert.equal((await worker.fetch(new Request(`${ORIGIN}/admin/api/social/sync`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }), e)).status, 401);
+  const cross = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/sync`, { method: "POST", headers: { Cookie: cookie, Origin: "https://evil.example", "Content-Type": "application/json" }, body: "{}" }), e);
+  assert.equal(cross.status, 403);
+  await withFetch(metaFetch({ fbBody: FB_BODY, igBody: IG_BODY }), async () => {
+    const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/sync", cookie, {}), e);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.failed, 0);
+    assert.deepEqual(body.results.map((r) => r.platform).sort(), ["facebook", "instagram", "tiktok"]);
+  });
+  assert.ok(posts.some((p) => p.platform === "facebook"));
+  const stateRes = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/sync-state`, { headers: { Cookie: cookie } }), e);
+  assert.equal(stateRes.status, 200);
+  const stateBody = await stateRes.json();
+  const byPlatform = Object.fromEntries((stateBody.platforms || stateBody.sync || []).map((s) => [s.platform, s]));
+  assert.ok(byPlatform.facebook.last_success_at, "facebook status readable");
+  assert.ok(byPlatform.instagram.last_success_at);
+  assert.equal((await worker.fetch(new Request(`${ORIGIN}/admin/api/social/sync-state`), e)).status, 401);
+});
+
+test("platform sync failure sends rate-limited Telegram alert throttled via last_alert_at", async () => {
+  const posts = [post({ id: "facebook-999_9", external_id: "999_9", caption: "Stale" })];
+  const syncRows = [];
+  const e = socialEnv(fakeSocialDb(posts, syncRows, []), fakeR2(), { ...META_ENV, TELEGRAM_BOT_TOKEN: TELEGRAM_TOKEN, TELEGRAM_CHAT_ID });
+  const cookie = makeCookie();
+  await withFetch(metaFetch({ fbStatus: 503, igStatus: 503 }), async (calls) => {
+    const telegramCalls = () => calls.filter((u) => u.startsWith("https://api.telegram.org/")).length;
+    await worker.fetch(tiktokAdmin("POST", "/admin/api/social/sync", cookie, {}), e);
+    assert.equal(telegramCalls(), 2, "one alert per failing platform");
+    assert.ok(syncRows.find((s) => s.platform === "facebook")?.last_alert_at, "last_alert_at recorded");
+    await worker.fetch(tiktokAdmin("POST", "/admin/api/social/sync", cookie, {}), e);
+    assert.equal(telegramCalls(), 2, "immediate repeat is throttled");
+    // After the throttle window, a new failure alerts again.
+    for (const row of syncRows) row.last_alert_at = "2026-01-01T00:00:00.000Z";
+    await worker.fetch(tiktokAdmin("POST", "/admin/api/social/sync", cookie, {}), e);
+    assert.equal(telegramCalls(), 4);
+  });
+  assert.equal(posts[0].caption, "Stale", "stale post preserved on failure");
+});
+
+test("workspace cap after sync archives bottom non-pinned over 10 per platform, pinned exempt, nothing deleted", async () => {
+  const pinned = post({ id: "facebook-pin", external_id: "pin", caption: "Pinned flagship", published_at: "2026-01-01T00:00:00.000Z", is_pinned: 1, sort_order: null });
+  const posts = [pinned];
+  const fbData = Array.from({ length: 12 }, (_, i) => ({
+    id: `999_${i}`, message: `Post ${i}`, full_picture: "https://cdn.example/fb.jpg",
+    permalink_url: `https://facebook.example/${i}`,
+    created_time: `2026-12-${String(20 - i).padStart(2, "0")}T10:00:00+0000`,
+  }));
+  const e = socialEnv(fakeSocialDb(posts, [], []), fakeR2(), META_ENV);
+  const cookie = makeCookie();
+  await withFetch(metaFetch({ fbBody: { data: fbData }, igBody: { data: [] } }), async () => {
+    const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/sync", cookie, {}), e);
+    assert.equal(res.status, 200);
+  });
+  assert.equal(posts.length, 13, "sync never deletes rows");
+  const fb = posts.filter((p) => p.platform === "facebook");
+  assert.equal(fb.filter((p) => !p.is_archived && !p.is_pinned).length, 10, "cap is 10 non-archived non-pinned");
+  assert.equal(pinned.is_archived, 0, "pinned exempt from auto-archive");
+  const archivedIds = fb.filter((p) => p.is_archived).map((p) => p.external_id).sort();
+  assert.deepEqual(archivedIds, ["999_10", "999_11"], "bottom (oldest) of display order archived");
+  // Re-syncing the same feed must not delete or un-archive anything.
+  await withFetch(metaFetch({ fbBody: { data: fbData }, igBody: { data: [] } }), async () => {
+    await worker.fetch(tiktokAdmin("POST", "/admin/api/social/sync", cookie, {}), e);
+  });
+  assert.equal(posts.length, 13);
+  assert.equal(posts.find((p) => p.external_id === "999_11").is_archived, 1, "archived flag preserved across re-sync");
+});
+
+test("archived posts are excluded from public feed, workspace list, and reorder; curation accepts is_archived", async () => {
+  const posts = [
+    post({ id: "fb-a", external_id: "a", sort_order: 0 }),
+    post({ id: "fb-b", external_id: "b", sort_order: 1 }),
+    post({ id: "fb-arch", external_id: "arch", is_archived: 1, is_pinned: 1, caption: "Beach shoot", published_at: "2026-01-02T00:00:00.000Z" }),
+  ];
+  const db = fakeSocialDb(posts, [], []);
+  const e = socialEnv(db, fakeR2());
+  const cookie = makeCookie();
+
+  const pub = await (await worker.fetch(new Request(`${ORIGIN}/api/social`), e)).json();
+  assert.ok(!pub.posts.facebook.some((p) => p.id === "fb-arch"), "archived excluded from public feed even when pinned");
+
+  const list = await (await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts`, { headers: { Cookie: cookie } }), e)).json();
+  assert.deepEqual(list.posts.map((p) => p.id).sort(), ["fb-a", "fb-b"], "archived excluded from workspace list");
+
+  const reorder = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/posts/reorder", cookie, { ids: ["fb-a", "fb-arch"] }), e);
+  assert.equal(reorder.status, 400, "reorder rejects archived ids");
+
+  const arch = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/posts/fb-a/curation", cookie, { is_archived: true }), e);
+  assert.equal(arch.status, 200);
+  assert.equal(posts[0].is_archived, 1);
+  assert.equal((await arch.json()).post.is_archived, 1);
+  assert.equal((await worker.fetch(tiktokAdmin("POST", "/admin/api/social/posts/fb-b/curation", cookie, { is_archived: "yes" }), e)).status, 400);
+});
+
+test("archive search by caption/platform/date is capped, restore appends to workspace end renumbered, permanent delete removes row and R2 object", async () => {
+  const posts = [
+    post({ id: "fb-a", external_id: "a", sort_order: 0, published_at: "2026-12-01T00:00:00.000Z" }),
+    post({ id: "fb-b", external_id: "b", sort_order: 1, published_at: "2026-11-01T00:00:00.000Z" }),
+    post({ id: "fb-c", external_id: "c", is_archived: 1, sort_order: 99, caption: "Beach shoot", published_at: "2026-01-02T00:00:00.000Z", thumbnail_key: "facebook-c.jpg" }),
+    post({ id: "ig-d", platform: "instagram", external_id: "d", is_archived: 1, caption: "Beach reel", published_at: "2026-02-03T00:00:00.000Z", thumbnail_key: "instagram-d.jpg" }),
+    post({ id: "fb-e", external_id: "e", is_archived: 1, caption: "Old campaign", published_at: "2026-03-04T00:00:00.000Z", thumbnail_key: "facebook-e.jpg" }),
+  ];
+  const media = fakeR2({ "facebook-e.jpg": { body: "x", httpMetadata: { contentType: "image/jpeg" } }, "facebook-c.jpg": { body: "y", httpMetadata: { contentType: "image/jpeg" } } });
+  const e = socialEnv(fakeSocialDb(posts, [], []), media);
+  const cookie = makeCookie();
+
+  assert.equal((await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/archive?q=beach`), e)).status, 401);
+  const byCaption = await (await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/archive?q=beach`, { headers: { Cookie: cookie } }), e)).json();
+  assert.deepEqual(byCaption.posts.map((p) => p.id).sort(), ["fb-c", "ig-d"]);
+  const byPlatform = await (await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/archive?q=instagram`, { headers: { Cookie: cookie } }), e)).json();
+  assert.deepEqual(byPlatform.posts.map((p) => p.id), ["ig-d"]);
+  const byDate = await (await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/archive?q=2026-01-02`, { headers: { Cookie: cookie } }), e)).json();
+  assert.deepEqual(byDate.posts.map((p) => p.id), ["fb-c"]);
+  assert.equal((await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/archive?platform=bogus`, { headers: { Cookie: cookie } }), e)).status, 400);
+
+  // Restore fb-c: appended after fb-a/fb-b and the workspace is renumbered.
+  const restore = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/posts/fb-c/curation", cookie, { is_archived: false }), e);
+  assert.equal(restore.status, 200);
+  const restored = (await restore.json()).post;
+  assert.equal(restored.is_archived, 0);
+  assert.equal(restored.sort_order, 2, "restored post appended to workspace end");
+  assert.deepEqual([posts.find((p) => p.id === "fb-a").sort_order, posts.find((p) => p.id === "fb-b").sort_order], [0, 1], "workspace renumbered in display order");
+
+  // Permanent delete: refused for workspace posts, removes archived row + thumbnail.
+  assert.equal((await worker.fetch(tiktokAdmin("DELETE", "/admin/api/social/posts/fb-a", cookie, {}), e)).status, 400);
+  assert.ok(posts.some((p) => p.id === "fb-a"));
+  const del = await worker.fetch(tiktokAdmin("DELETE", "/admin/api/social/posts/fb-e", cookie, {}), e);
+  assert.equal(del.status, 200);
+  assert.ok(!posts.some((p) => p.id === "fb-e"), "row deleted");
+  assert.ok(!media.map.has("facebook-e.jpg"), "R2 thumbnail deleted");
+  assert.equal((await worker.fetch(tiktokAdmin("DELETE", "/admin/api/social/posts/nope", cookie, {}), e)).status, 404);
+});
+
+test("0003 migration + production upsert SQL preserve is_archived against real SQLite", async (t) => {
+  let DatabaseSync;
+  try { ({ DatabaseSync } = await import("node:sqlite")); }
+  catch { t.skip("node:sqlite unavailable in this Node version"); return; }
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../worker/migrations/0002_create_social.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../worker/migrations/0003_add_social_archive.sql", import.meta.url), "utf8"));
+  const upsert = db.prepare(SOCIAL_POST_UPSERT_SQL);
+  const args = (caption) => ["facebook-1", "facebook", "1", "https://facebook.example/p", "image", caption, "2026-12-01T00:00:00.000Z", "facebook-1.jpg", 1, "meta", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"];
+  upsert.run(...args("First"));
+  let row = db.prepare("SELECT is_archived FROM social_posts WHERE id = 'facebook-1'").get();
+  assert.equal(row.is_archived, 0, "is_archived defaults to 0");
+  db.prepare("UPDATE social_posts SET is_archived = 1, is_hidden = 1, is_pinned = 1, sort_order = 2 WHERE id = 'facebook-1'").run();
+  upsert.run(...args("Second"));
+  row = db.prepare("SELECT caption, is_archived, is_hidden, is_pinned, sort_order FROM social_posts WHERE id = 'facebook-1'").get();
+  assert.deepEqual([row.caption, row.is_archived, row.is_hidden, row.is_pinned, row.sort_order], ["Second", 1, 1, 1, 2]);
+  db.close();
+});
+
+test("admin.html exposes Sync now, per-platform sync status, and archive search/restore/delete", () => {
+  const html = readFileSync(new URL("../worker/public/admin.html", import.meta.url), "utf8");
+  assert.match(html, /id="social-sync-now"/);
+  assert.match(html, /\/admin\/api\/social\/sync/);
+  assert.match(html, /id="social-sync-status"/);
+  assert.match(html, /\/admin\/api\/social\/sync-state/);
+  assert.match(html, /id="social-archive-search"/);
+  assert.match(html, /\/admin\/api\/social\/posts\/archive/);
+  assert.match(html, /Restore/);
+  assert.match(html, /Archive/);
+  assert.match(html, /is_archived/);
 });
 
 test("invalid session signature is rejected", async () => {

@@ -3,6 +3,10 @@ main = "src/index.mjs"
 compatibility_date = "2026-01-01"
 workers_dev = true
 
+# Every 6 hours the scheduled handler syncs Facebook, Instagram, and TikTok.
+[triggers]
+crons = ["0 */6 * * *"]
+
 # Static assets (/admin, /404.html, /assets/*) are served straight from assets
 # without invoking the Worker so they stay free of the daily request quota.
 # Route API paths to the Worker first so browser form POSTs (`Sec-Fetch-Mode:

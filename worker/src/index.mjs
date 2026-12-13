@@ -47,7 +47,11 @@ function cookieAttrs(secure) {
     ? "Path=/; HttpOnly; Secure; SameSite=Strict"
     : "Path=/; HttpOnly; SameSite=Strict";
 }
-const SOCIAL_COLUMNS = "id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, is_hidden, is_pinned, sort_order, source, raw_updated_at, created_at";
+const SOCIAL_COLUMNS = "id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, is_hidden, is_pinned, is_archived, sort_order, source, raw_updated_at, created_at";
+const WORKSPACE_CAP = 10;
+const ARCHIVE_SEARCH_CAP = 50;
+const ALERT_THROTTLE_MS = 24 * 60 * 60 * 1000;
+const GRAPH_API_BASE = "https://graph.facebook.com/v21.0";
 const SOCIAL_PLATFORMS = ["facebook", "instagram", "tiktok"];
 const TIKTOK_SOURCE_COLUMNS = "id, url, published_at, last_synced_at, last_error, created_at";
 // SOCIAL_POST_UPSERT_SQL / SOCIAL_SYNC_STATE_UPSERT_SQL live in ./socialSql.mjs (see there).
@@ -173,6 +177,13 @@ export default {
 
     return respondSubmission(request, { ok: true, status: 200, page, cors });
   },
+
+  // Cron (every 6 hours, see wrangler.toml): sync all platforms independently.
+  async scheduled(event, env, ctx) {
+    const run = syncAllSocial(env);
+    if (ctx?.waitUntil) ctx.waitUntil(run);
+    else await run;
+  },
 };
 
 // --- Social posts: public feed, R2 media, admin curation ---
@@ -203,7 +214,7 @@ async function publicSocial(request, env, cors) {
   let rows;
   try {
     ({ results: rows } = await env.DB.prepare(
-      `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE is_hidden = 0`,
+      `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE is_hidden = 0 AND is_archived = 0`,
     ).all());
   } catch (err) {
     console.error("Failed to load social posts", err);
@@ -221,7 +232,7 @@ async function publicSocial(request, env, cors) {
 
   const origin = new URL(request.url).origin;
   const posts = Object.fromEntries(SOCIAL_PLATFORMS.map((p) => [p, []]));
-  for (const row of (rows || []).filter((r) => !r.is_hidden).sort(compareSocial)) {
+  for (const row of (rows || []).filter((r) => !r.is_hidden && !r.is_archived).sort(compareSocial)) {
     if (posts[row.platform] && posts[row.platform].length < 3) posts[row.platform].push(normalizePublicPost(row, origin));
   }
   const headers = { ...cors, "Cache-Control": "public, max-age=60, s-maxage=300" };
@@ -351,10 +362,80 @@ async function fetchMicrolinkMetadata(url) {
   }
 }
 
-async function recordTikTokSyncState(env, error, now) {
+async function recordSyncState(env, platform, error, now) {
   try {
-    await env.DB.prepare(SOCIAL_SYNC_STATE_UPSERT_SQL).bind("tiktok", now, error ? null : now, error).run();
+    await env.DB.prepare(SOCIAL_SYNC_STATE_UPSERT_SQL).bind(platform, now, error ? null : now, error).run();
   } catch { /* sync state is optional metadata */ }
+}
+
+async function recordTikTokSyncState(env, error, now) {
+  return recordSyncState(env, "tiktok", error, now);
+}
+
+// Rate-limited failure alert: at most one Telegram message per platform per
+// ALERT_THROTTLE_MS (tracked in social_sync_state.last_alert_at), so repeated
+// 6-hour cron failures do not spam the team. Best-effort: never throws.
+async function maybeAlertSyncFailure(env, platform, error, now = new Date().toISOString()) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
+  try {
+    const row = await env.DB.prepare(
+      "SELECT platform, last_attempt_at, last_success_at, last_error, last_alert_at FROM social_sync_state WHERE platform = ?",
+    ).bind(platform).first();
+    const lastAlert = Date.parse(row?.last_alert_at || "");
+    if (!Number.isNaN(lastAlert) && Date.now() - lastAlert < ALERT_THROTTLE_MS) return false;
+    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: env.TELEGRAM_CHAT_ID,
+        text: `PitStop social sync failed (${platform}): ${String(error).slice(0, 1000)}\nStale posts are still being served.`,
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return false;
+    await env.DB.prepare("UPDATE social_sync_state SET last_alert_at = ? WHERE platform = ?").bind(now, platform).run();
+    return true;
+  } catch (err) {
+    console.error("Failed to send social sync Telegram alert", err);
+    return false;
+  }
+}
+
+// Workspace cap: at most WORKSPACE_CAP non-archived, non-pinned posts per
+// platform. Excess is archived from the bottom of the display order (pinned
+// exempt). Archiving never deletes the row or its R2 thumbnail.
+async function enforceWorkspaceCap(env, platform) {
+  let rows;
+  try {
+    ({ results: rows } = await env.DB.prepare(
+      `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE platform = ?`,
+    ).bind(platform).all());
+  } catch { return 0; /* e.g. migration 0003 not applied yet; cap is best-effort */ }
+  const excess = (rows || []).filter((p) => !p.is_archived && !p.is_pinned).sort(compareSocial);
+  const over = excess.length - WORKSPACE_CAP;
+  if (over <= 0) return 0;
+  for (const post of excess.slice(-over)) {
+    try {
+      await env.DB.prepare("UPDATE social_posts SET is_archived = ? WHERE id = ?").bind(1, post.id).run();
+    } catch { /* best-effort */ }
+  }
+  return over;
+}
+
+// Restore appends the post to the end of its platform workspace band (pinned
+// band end if pinned, otherwise the very end), then renumbers the platform
+// workspace sort_order 0..n-1 in display order. Returns the new sort_order.
+async function renumberWorkspaceAfterRestore(env, restored) {
+  const { results } = await env.DB.prepare(
+    `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE platform = ?`,
+  ).bind(restored.platform).all();
+  const others = (results || []).filter((p) => !p.is_archived && p.id !== restored.id).sort(compareSocial);
+  const insertAt = restored.is_pinned ? others.filter((p) => p.is_pinned).length : others.length;
+  others.splice(insertAt, 0, restored);
+  for (let i = 0; i < others.length; i += 1) {
+    await env.DB.prepare("UPDATE social_posts SET sort_order = ? WHERE id = ?").bind(i, others[i].id).run();
+  }
+  return insertAt;
 }
 
 async function markTikTokSourceError(env, source, message, now = new Date().toISOString()) {
@@ -366,7 +447,7 @@ async function markTikTokSourceError(env, source, message, now = new Date().toIS
   return { ...source, last_error: error };
 }
 
-async function persistTikTokThumbnail(env, externalId, thumbnailUrl, existing) {
+async function persistThumbnail(env, platform, externalId, thumbnailUrl, existing) {
   const fallback = existing?.thumbnail_key
     ? { thumbnail_key: existing.thumbnail_key, has_media: existing.has_media ? 1 : 0 }
     : { thumbnail_key: null, has_media: 0 };
@@ -381,12 +462,17 @@ async function persistTikTokThumbnail(env, externalId, thumbnailUrl, existing) {
     const ext = { "image/png": "png", "image/webp": "webp", "image/gif": "gif" }[contentType] || "jpg";
     if (!env.MEDIA?.put) throw new Error("R2 media bucket is not configured");
     // One deterministic key per post (reused on re-sync): no orphaned objects or rotating signed-URL keys.
-    const key = existing?.thumbnail_key || `tiktok-${externalId}.${ext}`;
+    const safeId = String(externalId).replace(/[^A-Za-z0-9_-]/g, "-");
+    const key = existing?.thumbnail_key || `${platform}-${safeId}.${ext}`;
     await env.MEDIA.put(key, bytes, { httpMetadata: { contentType } });
     return { thumbnail_key: key, has_media: 1 };
   } catch {
     return fallback;
   }
+}
+
+function persistTikTokThumbnail(env, externalId, thumbnailUrl, existing) {
+  return persistThumbnail(env, "tiktok", externalId, thumbnailUrl, existing);
 }
 
 async function syncTikTokSource(env, source) {
@@ -437,6 +523,7 @@ async function syncTikTokSource(env, source) {
   ).run();
   await env.DB.prepare("UPDATE tiktok_sources SET published_at = ?, last_synced_at = ?, last_error = NULL WHERE id = ?")
     .bind(publishedAt, now, source.id).run();
+  await enforceWorkspaceCap(env, "tiktok");
   await recordTikTokSyncState(env, null, now);
   const post = await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE id = ?`).bind(postId).first();
   return { source: { ...source, published_at: publishedAt, last_synced_at: now, last_error: null }, post };
@@ -456,6 +543,146 @@ async function syncAllTikTokSources(env) {
     }
   }
   return out;
+}
+
+// --- Meta Graph API sync: Facebook Page feed + Instagram Professional media ---
+
+async function fetchMetaJson(env, path, label) {
+  const res = await fetch(`${GRAPH_API_BASE}/${path}&access_token=${encodeURIComponent(env.META_ACCESS_TOKEN)}`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(10000),
+  });
+  let body = null;
+  try { body = await res.json(); } catch { body = null; }
+  if (!res.ok) {
+    const detail = typeof body?.error?.message === "string" ? `: ${body.error.message}` : "";
+    throw new Error(`${label} Graph API responded ${res.status}${detail}`);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error(`${label} Graph API returned invalid JSON`);
+  return body;
+}
+
+async function upsertMetaPost(env, platform, externalId, { permalink, mediaType, caption, publishedAt, thumbnailUrl }) {
+  const now = new Date().toISOString();
+  const existing = await env.DB.prepare(
+    `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE platform = ? AND external_id = ?`,
+  ).bind(platform, externalId).first();
+  const thumb = await persistThumbnail(env, platform, externalId, thumbnailUrl, existing);
+  await env.DB.prepare(SOCIAL_POST_UPSERT_SQL).bind(
+    `${platform}-${externalId}`, platform, externalId, permalink || existing?.permalink || "",
+    mediaType, String(caption || existing?.caption || "").slice(0, 5000),
+    publishedAt || existing?.published_at || now, thumb.thumbnail_key, thumb.has_media,
+    "meta", now, existing?.created_at || now,
+  ).run();
+  return existing;
+}
+
+async function syncFacebook(env) {
+  if (!env.FB_PAGE_ID || !env.META_ACCESS_TOKEN) {
+    throw new Error("Facebook sync is not configured: set FB_PAGE_ID and META_ACCESS_TOKEN.");
+  }
+  const body = await fetchMetaJson(
+    env,
+    `${env.FB_PAGE_ID}/posts?fields=id,message,full_picture,permalink_url,created_time,attachments&limit=25`,
+    "Facebook",
+  );
+  let synced = 0;
+  for (const item of Array.isArray(body.data) ? body.data : []) {
+    if (!item?.id) continue;
+    const attachment = Array.isArray(item.attachments?.data) ? item.attachments.data[0] : null;
+    const rawMediaType = String(attachment?.media_type || "").toLowerCase();
+    const mediaType = rawMediaType.includes("video") ? "video" : (rawMediaType || "image");
+    const thumbnailUrl = (typeof item.full_picture === "string" && item.full_picture)
+      || attachment?.media?.image?.src || null;
+    await upsertMetaPost(env, "facebook", String(item.id), {
+      permalink: typeof item.permalink_url === "string" ? item.permalink_url : null,
+      mediaType,
+      caption: typeof item.message === "string" ? item.message : null,
+      publishedAt: normalizePublishedAt(item.created_time),
+      thumbnailUrl,
+    });
+    synced += 1;
+  }
+  await enforceWorkspaceCap(env, "facebook");
+  return synced;
+}
+
+async function syncInstagram(env) {
+  if (!env.IG_USER_ID || !env.META_ACCESS_TOKEN) {
+    throw new Error("Instagram sync is not configured: set IG_USER_ID and META_ACCESS_TOKEN.");
+  }
+  const body = await fetchMetaJson(
+    env,
+    `${env.IG_USER_ID}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=25`,
+    "Instagram",
+  );
+  let synced = 0;
+  for (const item of Array.isArray(body.data) ? body.data : []) {
+    if (!item?.id) continue;
+    const rawType = String(item.media_type || "").toUpperCase();
+    const isVideo = rawType === "VIDEO" || rawType === "REELS";
+    const mediaType = isVideo ? "video"
+      : rawType === "CAROUSEL_ALBUM" ? "carousel_album"
+      : rawType === "IMAGE" ? "image"
+      : (rawType ? rawType.toLowerCase() : "image");
+    // Video posts use thumbnail_url (poster); media_url is the video file.
+    // Copyright-stripped audio can omit both: thumbnail stays null (has_media = 0).
+    const thumbnailUrl = isVideo
+      ? (typeof item.thumbnail_url === "string" ? item.thumbnail_url : null)
+      : (item.media_url || item.thumbnail_url || null);
+    await upsertMetaPost(env, "instagram", String(item.id), {
+      permalink: typeof item.permalink === "string" ? item.permalink : null,
+      mediaType,
+      caption: typeof item.caption === "string" ? item.caption : null,
+      publishedAt: normalizePublishedAt(item.timestamp),
+      thumbnailUrl,
+    });
+    synced += 1;
+  }
+  await enforceWorkspaceCap(env, "instagram");
+  return synced;
+}
+
+// One platform's sync, isolated: failure records state + alerts and leaves
+// previously synced posts untouched (stale-on-error), never blocking others.
+async function syncMetaPlatform(env, platform, syncFn) {
+  const now = new Date().toISOString();
+  try {
+    const synced = await syncFn(env);
+    await recordSyncState(env, platform, null, now);
+    return { platform, synced, failed: 0, error: null };
+  } catch (err) {
+    const error = String(err?.message || err).slice(0, 500);
+    await recordSyncState(env, platform, error, now);
+    await maybeAlertSyncFailure(env, platform, error, now);
+    return { platform, synced: 0, failed: 1, error };
+  }
+}
+
+async function syncAllSocial(env) {
+  const results = [
+    await syncMetaPlatform(env, "facebook", syncFacebook),
+    await syncMetaPlatform(env, "instagram", syncInstagram),
+  ];
+  const now = new Date().toISOString();
+  try {
+    const tiktok = await syncAllTikTokSources(env);
+    const failures = tiktok.filter((r) => r.error);
+    if (failures.length > 0) {
+      const error = `TikTok sync failed for ${failures.length} of ${tiktok.length} source(s): ${failures[0].error}`.slice(0, 500);
+      await recordSyncState(env, "tiktok", error, now);
+      await maybeAlertSyncFailure(env, "tiktok", error, now);
+      results.push({ platform: "tiktok", synced: tiktok.length - failures.length, failed: failures.length, error });
+    } else {
+      results.push({ platform: "tiktok", synced: tiktok.length, failed: 0, error: null });
+    }
+  } catch (err) {
+    const error = String(err?.message || err).slice(0, 500);
+    await recordSyncState(env, "tiktok", error, now);
+    await maybeAlertSyncFailure(env, "tiktok", error, now);
+    results.push({ platform: "tiktok", synced: 0, failed: 1, error });
+  }
+  return results;
 }
 
 async function tiktokPostForSource(env, source) {
@@ -766,6 +993,51 @@ async function adminApi(request, env, pathname, requestUrl) {
     return json({ ok: false, error: "Unauthorized." }, 401);
   }
 
+  if (pathname === "/admin/api/social/sync-state") {
+    if (request.method !== "GET") return methodNotAllowed();
+    let rows = [];
+    try {
+      ({ results: rows } = await env.DB.prepare("SELECT platform, last_attempt_at, last_success_at, last_error, last_alert_at FROM social_sync_state").all());
+    } catch { rows = []; }
+    const byPlatform = Object.fromEntries((rows || []).map((r) => [r.platform, r]));
+    const platforms = SOCIAL_PLATFORMS.map((platform) => ({
+      platform,
+      last_attempt_at: byPlatform[platform]?.last_attempt_at ?? null,
+      last_success_at: byPlatform[platform]?.last_success_at ?? null,
+      last_error: byPlatform[platform]?.last_error ?? null,
+      last_alert_at: byPlatform[platform]?.last_alert_at ?? null,
+    }));
+    const lastSyncAt = platforms.reduce((max, p) => (p.last_success_at && (!max || p.last_success_at > max) ? p.last_success_at : max), null);
+    return json({ ok: true, platforms, sync: platforms, last_sync_at: lastSyncAt }, 200);
+  }
+
+  if (pathname === "/admin/api/social/sync") {
+    if (request.method !== "POST") return methodNotAllowed();
+    const rejected = mutationRejected(request, env, requestUrl);
+    if (rejected) return rejected;
+    const results = await syncAllSocial(env);
+    const failed = results.filter((r) => r.error).length;
+    return json({ ok: failed === 0, results, synced: results.reduce((n, r) => n + (r.synced || 0), 0), failed }, 200);
+  }
+
+  // Archive search: archived posts by caption/platform/date, capped, no pagination.
+  if (pathname === "/admin/api/social/posts/archive") {
+    if (request.method !== "GET") return methodNotAllowed();
+    const platform = requestUrl.searchParams.get("platform");
+    if (platform !== null && !SOCIAL_PLATFORMS.includes(platform)) return json({ ok: false, error: "Unknown platform." }, 400);
+    const query = (requestUrl.searchParams.get("q") || "").trim().toLowerCase();
+    const { results } = await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts`).all();
+    const posts = (results || [])
+      .filter((p) => p.is_archived && (!platform || p.platform === platform))
+      .filter((p) => !query
+        || String(p.caption || "").toLowerCase().includes(query)
+        || String(p.platform || "").includes(query)
+        || String(p.published_at || "").toLowerCase().includes(query))
+      .sort(compareSocial)
+      .slice(0, ARCHIVE_SEARCH_CAP);
+    return json({ ok: true, posts }, 200);
+  }
+
   if (pathname === "/admin/api/social/posts") {
     if (request.method !== "GET") return methodNotAllowed();
     const platform = requestUrl.searchParams.get("platform");
@@ -773,9 +1045,10 @@ async function adminApi(request, env, pathname, requestUrl) {
     const { results } = platform
       ? await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE platform = ?`).bind(platform).all()
       : await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts`).all();
+    // Workspace only: archived posts are excluded (search/restore via the archive endpoint).
     // Global feed order (pinned, then sort_order, then newest) across platforms,
     // so the admin drag list shows exactly what the public feed shows.
-    const posts = (results || []).sort(compareSocial);
+    const posts = (results || []).filter((p) => !p.is_archived).sort(compareSocial);
     return json({ posts }, 200);
   }
 
@@ -793,9 +1066,11 @@ async function adminApi(request, env, pathname, requestUrl) {
       || ids.some((id) => typeof id !== "string" || !id)
       || new Set(ids).size !== ids.length)
       return json({ ok: false, error: "ids must be a unique array of post ids." }, 400);
-    const { results } = await env.DB.prepare("SELECT id FROM social_posts").all();
+    const { results } = await env.DB.prepare("SELECT id, is_archived FROM social_posts").all();
     const known = new Set((results || []).map((r) => r.id));
     if (ids.some((id) => !known.has(id))) return json({ ok: false, error: "Unknown post id." }, 400);
+    const archived = new Set((results || []).filter((r) => r.is_archived).map((r) => r.id));
+    if (ids.some((id) => archived.has(id))) return json({ ok: false, error: "Archived posts cannot be reordered." }, 400);
     for (let i = 0; i < ids.length; i++) {
       await env.DB.prepare("UPDATE social_posts SET sort_order = ? WHERE id = ?").bind(i, ids[i]).run();
     }
@@ -811,10 +1086,10 @@ async function adminApi(request, env, pathname, requestUrl) {
     if (id === null) return json({ ok: false, error: "Social post not found." }, 404);
     const body = await parseJsonObject(request);
     if (!body) return json({ ok: false, error: "Expected JSON." }, 400);
-    const allowed = ["is_hidden", "is_pinned", "sort_order"];
+    const allowed = ["is_hidden", "is_pinned", "is_archived", "sort_order"];
     if (Object.keys(body).some((k) => !allowed.includes(k))) return json({ ok: false, error: "Unknown field." }, 400);
-    if (!allowed.some((k) => k in body)) return json({ ok: false, error: "At least one of is_hidden, is_pinned, sort_order is required." }, 400);
-    for (const field of ["is_hidden", "is_pinned"]) {
+    if (!allowed.some((k) => k in body)) return json({ ok: false, error: "At least one of is_hidden, is_pinned, is_archived, sort_order is required." }, 400);
+    for (const field of ["is_hidden", "is_pinned", "is_archived"]) {
       if (field in body && typeof body[field] !== "boolean") return json({ ok: false, error: `${field} must be a boolean.` }, 400);
     }
     if ("sort_order" in body && body.sort_order !== null && (!Number.isSafeInteger(body.sort_order) || body.sort_order < 0))
@@ -824,11 +1099,36 @@ async function adminApi(request, env, pathname, requestUrl) {
     if (!existing) return json({ ok: false, error: "Social post not found." }, 404);
     const isHidden = "is_hidden" in body ? (body.is_hidden ? 1 : 0) : (existing.is_hidden ? 1 : 0);
     const isPinned = "is_pinned" in body ? (body.is_pinned ? 1 : 0) : (existing.is_pinned ? 1 : 0);
+    const isArchived = "is_archived" in body ? (body.is_archived ? 1 : 0) : (existing.is_archived ? 1 : 0);
     const sortOrder = "sort_order" in body ? body.sort_order : (existing.sort_order ?? null);
-    const result = await env.DB.prepare("UPDATE social_posts SET is_hidden = ?, is_pinned = ?, sort_order = ? WHERE id = ?")
-      .bind(isHidden, isPinned, sortOrder, id).run();
+    const wasArchived = Boolean(existing.is_archived);
+    const result = await env.DB.prepare("UPDATE social_posts SET is_hidden = ?, is_pinned = ?, is_archived = ?, sort_order = ? WHERE id = ?")
+      .bind(isHidden, isPinned, isArchived, sortOrder, id).run();
     if (!result.meta?.changes) return json({ ok: false, error: "Social post not found." }, 404);
-    return json({ ok: true, post: { ...existing, is_hidden: isHidden, is_pinned: isPinned, sort_order: sortOrder } }, 200);
+    const updated = { ...existing, is_hidden: isHidden, is_pinned: isPinned, is_archived: isArchived, sort_order: sortOrder };
+    // Restore (archived -> workspace): appended to the workspace end, then renumbered.
+    if (wasArchived && !isArchived) {
+      updated.sort_order = await renumberWorkspaceAfterRestore(env, updated);
+    }
+    return json({ ok: true, post: updated }, 200);
+  }
+
+  // Permanent delete is explicit and archived-only: removes the row and its R2 thumbnail.
+  const deletePostMatch = pathname.match(/^\/admin\/api\/social\/posts\/([^/]+)$/);
+  if (deletePostMatch) {
+    if (request.method !== "DELETE") return methodNotAllowed();
+    const rejected = mutationRejected(request, env, requestUrl);
+    if (rejected) return rejected;
+    const id = decodeId(deletePostMatch[1]);
+    if (id === null) return json({ ok: false, error: "Social post not found." }, 404);
+    const existing = await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE id = ?`).bind(id).first();
+    if (!existing) return json({ ok: false, error: "Social post not found." }, 404);
+    if (!existing.is_archived) return json({ ok: false, error: "Only archived posts can be permanently deleted." }, 400);
+    await env.DB.prepare("DELETE FROM social_posts WHERE id = ?").bind(id).run();
+    if (existing.thumbnail_key && env.MEDIA?.delete) {
+      try { await env.MEDIA.delete(existing.thumbnail_key); } catch { /* R2 cleanup is best-effort */ }
+    }
+    return json({ ok: true }, 200);
   }
 
   if (pathname === "/admin/api/social/tiktok") {
