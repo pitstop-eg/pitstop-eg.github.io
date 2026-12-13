@@ -42,15 +42,10 @@ function buildPostCard(post, config) {
   return `<a class="social-card" href="${escapeHtml(post.permalink)}" target="_blank" rel="noopener noreferrer"${name}>${media}${badge}<span class="social-card-body">${caption}<span class="social-card-meta">${date}<i class="${escapeHtml(config.icon)}" aria-hidden="true"></i></span></span></a>`;
 }
 
-function buildSeeMoreCard(config) {
-  return `<a class="social-card social-card--more" href="${escapeHtml(config.profileUrl)}" target="_blank" rel="noopener noreferrer"><span class="social-card-media social-card-media--fallback"><i class="${escapeHtml(config.icon)}" aria-hidden="true"></i><i class="ri-arrow-right-line social-card-arrow" aria-hidden="true"></i></span><span class="social-card-body"><span class="social-card-caption" dir="auto">${escapeHtml(config.seeMoreLabel)} ${escapeHtml(config.platformName)}</span></span></a>`;
-}
-
-// Up to 3 posts + "See more" card; an empty platform renders nothing (header + Follow only).
+// Up to 3 posts; an empty platform renders nothing (header + Follow only).
 function renderPlatformCards(posts, config) {
   const visible = (Array.isArray(posts) ? posts : []).filter((post) => post?.permalink).slice(0, 3);
-  if (!visible.length) return "";
-  return visible.map((post) => buildPostCard(post, config)).join("") + buildSeeMoreCard(config);
+  return visible.map((post) => buildPostCard(post, config)).join("");
 }
 
 // dataset keys already match the builder config names (data-platform-name -> platformName, ...).
@@ -62,13 +57,24 @@ function hydrateContainers(containers, payload) {
   }
 }
 
+// A production build served locally (e.g. _site overwritten by `npm run build` while
+// `eleventy --serve` is running) would otherwise fetch the deployed Worker; local pages
+// always talk to the local Worker, whose thumbnails are local too.
+function resolveSocialEndpoint(endpoint, hostname) {
+  if (!endpoint) return endpoint;
+  if (hostname === "localhost" || hostname === "127.0.0.1") {
+    return endpoint.replace(/^https?:\/\/[^/]+/, "http://localhost:8787");
+  }
+  return endpoint;
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { buildPostCard, buildSeeMoreCard, escapeHtml, formatPostDate, hydrateContainers, isVideoPost, renderPlatformCards };
+  module.exports = { buildPostCard, escapeHtml, formatPostDate, hydrateContainers, isVideoPost, renderPlatformCards, resolveSocialEndpoint };
 }
 
 if (typeof document !== "undefined") {
   const containers = [...document.querySelectorAll("[data-social-platform]")];
-  const endpoint = containers[0]?.dataset.socialEndpoint;
+  const endpoint = resolveSocialEndpoint(containers[0]?.dataset.socialEndpoint, location.hostname);
   if (containers.length && endpoint) {
     (async () => {
       let payload = null;

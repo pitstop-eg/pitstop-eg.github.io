@@ -2,15 +2,13 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 
-const { buildPostCard, formatPostDate, hydrateContainers, isVideoPost, renderPlatformCards } =
+const { buildPostCard, formatPostDate, hydrateContainers, isVideoPost, renderPlatformCards, resolveSocialEndpoint } =
   createRequire(import.meta.url)("../assets/js/social.js");
 
 const config = {
   locale: "en",
   platformName: "Instagram",
-  profileUrl: "https://www.instagram.com/pitstop.agency.eg/",
   icon: "ri-instagram-line",
-  seeMoreLabel: "See more on",
   videoLabel: "Video",
 };
 
@@ -69,21 +67,28 @@ test("dates localize to ar-EG on Arabic pages", () => {
   assert.equal(formatPostDate(null, "en"), "");
 });
 
-test("platform renders at most 3 posts plus a See more card, and nothing when empty", () => {
+test("platform renders at most 3 posts (no See more card), and nothing when empty", () => {
   const posts = [post(), post({ id: "2" }), post({ id: "3" }), post({ id: "4" })];
   const html = renderPlatformCards(posts, config);
   assert.equal((html.match(/<a class="social-card"/g) || []).length, 3);
-  assert.match(html, /<a class="social-card social-card--more" href="https:\/\/www\.instagram\.com\/pitstop\.agency\.eg\/" target="_blank" rel="noopener noreferrer">/);
-  assert.match(html, /<span class="social-card-caption" dir="auto">See more on Instagram<\/span>/);
+  assert.doesNotMatch(html, /social-card--more|See more/);
   assert.equal(renderPlatformCards([], config), "");
   assert.equal(renderPlatformCards(undefined, config), "");
+});
+
+test("local pages always fetch the local Worker even from a production build", () => {
+  const prod = "https://brief.pitstop-agency-eg.workers.dev/api/social";
+  assert.equal(resolveSocialEndpoint(prod, "localhost"), "http://localhost:8787/api/social");
+  assert.equal(resolveSocialEndpoint(prod, "127.0.0.1"), "http://localhost:8787/api/social");
+  assert.equal(resolveSocialEndpoint("http://localhost:8787/api/social", "localhost"), "http://localhost:8787/api/social");
+  assert.equal(resolveSocialEndpoint(prod, "pitstop-eg.github.io"), prod);
 });
 
 test("hydration leaves empty or failed platforms header-only (no-JS notice cleared)", () => {
   const stub = (platform) => ({ innerHTML: '<p class="social-nojs">Enable JavaScript</p>', dataset: { socialPlatform: platform, ...config } });
   const containers = [stub("instagram"), stub("facebook")];
   hydrateContainers(containers, { posts: { instagram: [post()] } });
-  assert.match(containers[0].innerHTML, /social-card--more/);
+  assert.match(containers[0].innerHTML, /<a class="social-card"/);
   assert.equal(containers[1].innerHTML, "");
   // failed fetch: payload is null -> every platform falls back to header + Follow only
   const failed = [stub("instagram")];

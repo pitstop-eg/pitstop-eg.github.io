@@ -22,14 +22,14 @@ To power the feed securely and reliably without building a second backend, exten
 1. As a local Brand owner visiting the Arabic site, I want to open an "Our Social" page from the header navigation or footer, so that I can browse PitStop's recent agency updates and client work in one place.
 2. As an English-speaking Brand owner visiting `/en/`, I want an equivalent English "Our Social" page at `/en/social/` with a working language switcher between `/social/` and `/en/social/`, so that I experience the same native bilingual quality as the homepage.
 3. As a visitor on the Our Social page, I want to see three stacked platform sections in order (Facebook, Instagram, TikTok), each with the platform icon, PitStop's account handle, and a Follow button, so that I immediately recognize each channel and can follow it directly.
-4. As a visitor scanning a platform section, I want to see the latest 3 Social Posts for that platform followed by a fourth "See more on [Platform]" card linking to PitStop's profile, so that I can preview recent content and jump to the full channel if interested.
+4. As a visitor scanning a platform section, I want to see the latest 3 Social Posts for that platform, so that I can preview recent content and jump to the full channel via the Follow button if interested.
 5. As a visitor inspecting a Social Post card, I want to see a `4:5` thumbnail image, a short caption snippet (up to 3 lines), the post date formatted for the current page language (`ar-EG` or `en-US`), and the platform icon, so that I get context before clicking out.
 6. As a visitor clicking anywhere on a Social Post card, I want the entire card to open the original post on Facebook, Instagram, or TikTok in a new tab (`noopener noreferrer`), so that interaction feels direct and natural.
 7. As a visitor browsing video Reels or TikTok videos, I want a subtle video indicator badge on video posts only (and not on TikTok photo carousel posts or static image posts), so that I know when clicking a card opens a video.
 8. As an Arabic or bilingual visitor reading captions written in Arabic, English, or mixed text, I want each caption rendered in its original published language with automatic text direction (`dir="auto"`), so that bidirectional text never scrambles punctuation or alignment.
 9. As a visitor encountering a text-only Facebook post or an Instagram Reel whose media URL is omitted due to audio copyright rules, I want to see a branded PitStop Asphalt fallback card with the platform icon and caption instead of a broken image icon, so that every card remains legible and on-brand.
 10. As a mobile visitor, I want each platform's row of cards to scroll horizontally in a smooth pit-lane track, so that the page stays scannable without endless vertical scrolling.
-11. As a tablet or desktop visitor, I want each platform's 4 cards (3 posts + "See more") arranged in a balanced `2×2` grid, so that captions stay readable at PitStop's minimum `1rem` body size without cramped columns.
+11. As a tablet or desktop visitor, I want each platform's 3 posts arranged in one row when the viewport allows (like the team carousel: 3-up at `≥64rem`, 2-up at `≥48rem`), with the horizontal snap carousel on smaller screens, so that captions stay readable at PitStop's minimum `1rem` body size without cramped columns.
 12. As a keyboard or screen-reader user, I want every Follow button, Social Post card, and navigation link to have clear accessible labels and visible `3px` focus outlines in both RTL and LTR, so that I can navigate the page without a mouse.
 13. As a visitor with JavaScript disabled or when the backend is unreachable, I want the Our Social page to still render the page header, platform sections, account handles, and working Follow/profile links, so that no essential path to PitStop's social channels is lost.
 14. As a visitor whose confidence is built by seeing PitStop's social work, I want a Primary action band at the bottom of the Our Social page linking straight to the homepage brief form, so that I can start a project immediately.
@@ -46,7 +46,7 @@ To power the feed securely and reliably without building a second backend, exten
   - Extend the Eleventy static build to output `/social/` (Arabic, RTL) and `/en/social/` (English, LTR), along with corresponding markdown mirrors, `sitemap.xml` entries, reciprocal `hreflang` and canonical tags, and structured metadata.
   - Add an "Our Social" navigation link to the main header and footer in both locales, keeping `/social/` and `/en/social/` linked cleanly via the language switch.
   - Configure social account display handles alongside the existing profile URLs in the global site data configuration so they remain editable in PagesCMS.
-  - Follow PitStop's design system strictly: Asphalt hero band (`#0A0F15`), three Paper platform sections (`#F1EEEB`) separated by `1px` rules, flat cards (`0` radius, no `box-shadow`, `3px` Pit Red top rule extending/deepening on hover/focus, `6% → 12%` red tint), `1rem` minimum body copy, `48rem` breakpoint switching from horizontal mobile scroll to a `2×2` desktop grid, and a closing Asphalt Primary action band with the checkered flag strip linking to the homepage contact section.
+  - Follow PitStop's design system strictly: Asphalt hero band (`#0A0F15`), three Paper platform sections (`#F1EEEB`) separated by `1px` rules, flat cards (`0` radius, no `box-shadow`, `3px` Pit Red top rule extending/deepening on hover/focus, `6% → 12%` red tint), `1rem` minimum body copy, team-style carousel layout (horizontal snap scroll track; cards step up from mobile to 2-up at `48rem` to all 3 posts in one row at `64rem`), and a closing Asphalt Primary action band with the checkered flag strip linking to the homepage contact section.
 - **Shared Worker & Storage Architecture**:
   - Extend the existing Cloudflare Worker (previously brief-inbox-only) rather than deploying a second Worker or adding KV.
   - Reuse the existing D1 database (`pitstop-briefs`) via new migrations for:
@@ -80,7 +80,7 @@ To power the feed securely and reliably without building a second backend, exten
     - Search archived posts by caption, platform, or date (capped result set, no pagination) and restore them into the workspace — appended at the end of the workspace order, ready to drag/pin/hide. Permanent deletion of an archived post (row + R2 thumbnail) is a separate explicit action.
 - **Frontend Progressive Enhancement**:
   - Static HTML renders all three platform sections with headers, handles, Follow links, and an initial no-JS message/fallback state inside each section.
-  - A small client script fetches `GET /api/social` from the configured Worker origin, hydrates up to 3 Social Post cards plus the "See more on [Platform]" card per non-empty platform, formats dates using `Intl.DateTimeFormat` for `ar-EG` or `en-US`, sets `dir="auto"` on captions, and leaves any empty or failed platform showing only its header and Follow button.
+  - A small client script fetches `GET /api/social` from the configured Worker origin, hydrates up to 3 Social Post cards per non-empty platform, formats dates using `Intl.DateTimeFormat` for `ar-EG` or `en-US`, sets `dir="auto"` on captions, and leaves any empty or failed platform showing only its header and Follow button.
 
 ## Testing Decisions
 
@@ -93,7 +93,7 @@ To power the feed securely and reliably without building a second backend, exten
   - Run the static build and assert against the generated `_site/` artifacts: presence of `/social/index.html`, `/en/social/index.html`, markdown mirrors, and `sitemap.xml` entries; reciprocal `hreflang` and canonical links; valid HTML; all local `href`/`src` references resolving; nav/footer links present across pages; and static Follow/profile fallback links rendered with no JS required.
   - Prior art: matches the existing generated-site test suite using Node's test runner and `html-validate`.
 - **Seam 3 — Client Feed Rendering Contract (Lightweight Extension)**:
-  - If client rendering logic is structured as a pure DOM/markup builder function (or tested with a minimal DOM stub), verify `4:5` card rendering, 3-post + "See more" cap, video badge applied only to video posts, Asphalt fallback on `has_media = false`, `dir="auto"` on captions, localized dates, and graceful header-only fallback on network/API failure.
+  - If client rendering logic is structured as a pure DOM/markup builder function (or tested with a minimal DOM stub), verify `4:5` card rendering, 3-post cap, video badge applied only to video posts, Asphalt fallback on `has_media = false`, `dir="auto"` on captions, localized dates, and graceful header-only fallback on network/API failure.
 
 ## Out of Scope
 
