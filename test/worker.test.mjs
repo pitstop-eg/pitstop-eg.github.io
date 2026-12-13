@@ -1236,7 +1236,7 @@ test("scheduled sync normalizes Facebook and Instagram, persists R2 thumbnails, 
     let waited = null;
     await worker.scheduled({ cron: "0 */6 * * *" }, e, { waitUntil(p) { waited = p; } });
     if (waited) await waited;
-    assert.ok(calls.some((u) => u.includes("graph.facebook.com") && u.includes("/posts?") && u.includes("FB_PAGE_ID=") === false && u.includes("999") && u.includes("access_token=meta-token")), calls.join(" | "));
+    assert.ok(calls.some((u) => u.includes("graph.facebook.com/v25.0/") && u.includes("/posts?") && u.includes("FB_PAGE_ID=") === false && u.includes("999") && u.includes("access_token=meta-token")), calls.join(" | "));
     assert.ok(calls.some((u) => u.includes("/media?") && u.includes("888")));
   });
   const fb1 = posts.find((p) => p.external_id === "999_1");

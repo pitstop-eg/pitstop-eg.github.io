@@ -51,7 +51,7 @@ const SOCIAL_COLUMNS = "id, platform, external_id, permalink, media_type, captio
 const WORKSPACE_CAP = 10;
 const ARCHIVE_SEARCH_CAP = 50;
 const ALERT_THROTTLE_MS = 24 * 60 * 60 * 1000;
-const GRAPH_API_BASE = "https://graph.facebook.com/v21.0";
+const GRAPH_API_BASE = "https://graph.facebook.com/v25.0";
 const SOCIAL_PLATFORMS = ["facebook", "instagram", "tiktok"];
 const TIKTOK_SOURCE_COLUMNS = "id, url, published_at, last_synced_at, last_error, created_at";
 // SOCIAL_POST_UPSERT_SQL / SOCIAL_SYNC_STATE_UPSERT_SQL live in ./socialSql.mjs (see there).
