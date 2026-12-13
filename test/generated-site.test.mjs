@@ -63,6 +63,7 @@ test("build outputs both languages, markdown mirrors, 404, sitemap, and discover
     "assets/js/menu.js",
     "assets/js/carousel.js",
     "assets/js/copy.js",
+    "assets/js/social.js",
     ".well-known/ai-catalog.json",
     ".well-known/agent-skills/index.json",
     ".well-known/agent-skills/pitstop-site-guide.md",
@@ -229,6 +230,38 @@ test("social handles are copy buttons with a touch-visible copy icon", () => {
   const css = read("style.css");
   assert.match(css, /@media \(hover: none\)/, "copy icon must stay visible on touch devices");
   assert.match(css, /\.social-handle \{[^}]*white-space: nowrap/, "handle must not wrap mid-text on mobile");
+});
+
+test("social pages hydrate from /api/social with PitStop card CSS (ticket 05)", () => {
+  const endpoint = "https://brief.pitstop-agency-eg.workers.dev/api/social";
+  for (const [file, locale, seeMore] of [
+    ["social/index.html", "ar", "شاهد المزيد على"],
+    ["en/social/index.html", "en", "See more on"],
+  ]) {
+    const html = read(file);
+    assert.match(html, /assets\/js\/social\.js/, `${file} missing social.js script`);
+    assert.equal((html.match(/data-social-platform=/g) || []).length, 3, file);
+    assert.ok(html.includes(`data-social-endpoint="${endpoint}"`), `${file} missing API endpoint`);
+    assert.ok(html.includes(`data-locale="${locale}"`), `${file} missing locale`);
+    assert.ok(html.includes(`data-see-more-label="${seeMore}"`), `${file} missing see-more label`);
+    assert.ok(html.includes("data-profile-url="), `${file} missing profile URL for See more card`);
+    assert.ok(html.includes("data-video-label="), `${file} missing video label`);
+    // no-JS fallback stays until JS hydrates (or clears it on empty/error)
+    assert.match(html, /class="social-nojs"/, file);
+  }
+  const css = read("style.css");
+  assert.match(css, /\.social-card \{[^}]*border-radius: 0/, "cards must be square");
+  assert.doesNotMatch(css, /\.social-card \{[^}]*box-shadow/, "cards must not shadow");
+  assert.match(css, /\.social-card::before \{[^}]*height: 3px/, "3px top rule");
+  assert.match(css, /\.social-card:hover::before,\s*\.social-card:focus-visible::before \{[^}]*scaleX\(1\)/, "rule extends on hover/focus");
+  assert.match(css, /\.social-card \{[^}]*background: rgba\(216, 19, 16, \.06\)/, "6% red tint at rest");
+  assert.match(css, /\.social-card:hover,\s*\.social-card:focus-visible \{[^}]*\.12\)/, "12% tint on hover/focus");
+  assert.match(css, /\.social-card-media \{[^}]*aspect-ratio: 4 \/ 5/, "4:5 media");
+  assert.match(css, /\.social-card-media img \{[^}]*object-fit: cover/, "cover thumbnails");
+  assert.match(css, /\.social-card-media--fallback \{[^}]*background: var\(--asphalt\)/, "Asphalt fallback tile");
+  assert.match(css, /\.social-card-caption \{[^}]*font-size: 1rem[^}]*-webkit-line-clamp: 3/, "1rem caption clamped to 3 lines");
+  assert.match(css, /\.social-posts \{[^}]*overflow-x: auto[^}]*scroll-snap-type: x mandatory/, "mobile horizontal snap scroll");
+  assert.match(css, /@media \(min-width: 48rem\) \{\s*\.social-posts \{[^}]*grid-template-columns: repeat\(2, 1fr\)/, "2x2 grid at >=48rem");
 });
 
 test("PagesCMS schema exposes social handles and social page copy", () => {

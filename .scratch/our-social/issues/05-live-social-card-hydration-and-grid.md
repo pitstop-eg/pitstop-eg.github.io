@@ -8,7 +8,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] Hydrate `/social/` and `/en/social/` from the configured Worker's `GET /api/social` endpoint and render up to 3 Social Post cards + 1 "See more on [Platform]" card per non-empty platform, leaving empty or failed platforms with header and Follow button only.
-- [ ] Render each Social Post card as an accessible external anchor (`target="_blank" rel="noopener noreferrer"`) with `4:5` `object-fit: cover` thumbnail (or branded Asphalt `#0A0F15` fallback tile when `has_media` is false), video indicator badge on video posts only, 3-line clamped `1rem` caption (`dir="auto"`), localized date (`ar-EG` / `en-US`), and platform icon.
-- [ ] Implement PitStop card and layout CSS strictly matching `DESIGN.md` (`0` card radius, no `box-shadow`, `3px` Pit Red top rule, `6% → 12%` red tint, horizontal snap scroll below `48rem`, `2×2` grid at `>=48rem`, `3px` visible focus outlines, and RTL/LTR symmetry down to `320px`).
-- [ ] Add client rendering contract tests covering `4:5` cards, `3 + See more` cap, video-only badge, Asphalt fallback, `dir="auto"`, localized dates, and empty/error header-only fallback, and verify the full Eleventy build and test suite pass.
+- [x] Hydrate `/social/` and `/en/social/` from the configured Worker's `GET /api/social` endpoint and render up to 3 Social Post cards + 1 "See more on [Platform]" card per non-empty platform, leaving empty or failed platforms with header and Follow button only.
+- [x] Render each Social Post card as an accessible external anchor (`target="_blank" rel="noopener noreferrer"`) with `4:5` `object-fit: cover` thumbnail (or branded Asphalt `#0A0F15` fallback tile when `has_media` is false), video indicator badge on video posts only, 3-line clamped `1rem` caption (`dir="auto"`), localized date (`ar-EG` / `en-US`), and platform icon.
+- [x] Implement PitStop card and layout CSS strictly matching `DESIGN.md` (`0` card radius, no `box-shadow`, `3px` Pit Red top rule, `6% → 12%` red tint, horizontal snap scroll below `48rem`, `2×2` grid at `>=48rem`, `3px` visible focus outlines, and RTL/LTR symmetry down to `320px`).
+- [x] Add client rendering contract tests covering `4:5` cards, `3 + See more` cap, video-only badge, Asphalt fallback, `dir="auto"`, localized dates, and empty/error header-only fallback, and verify the full Eleventy build and test suite pass.

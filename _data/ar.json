@@ -141,7 +141,9 @@
     "copyLabel": "انسخ",
     "copiedLabel": "اتنسخ",
     "primaryActionHeading": "عندك مشروع أو فكرة؟",
-    "primaryActionLede": "قولّنا على مشروعك في كام سطر، وهنرد عليك في أقرب وقت."
+    "primaryActionLede": "قولّنا على مشروعك في كام سطر، وهنرد عليك في أقرب وقت.",
+    "seeMorePrefix": "شاهد المزيد على",
+    "videoLabel": "فيديو"
   },
   "notFound": {
     "title": "PitStop | الصفحة مش موجودة (404)",

@@ -425,6 +425,12 @@ content:
           - name: primaryActionLede
             label: Closing Primary Action Text
             type: text
+          - name: seeMorePrefix
+            label: See More Card Prefix
+            type: string
+          - name: videoLabel
+            label: Video Badge Label
+            type: string
       - name: notFound
         label: 404 Copy
         type: object
@@ -732,6 +738,12 @@ content:
           - name: primaryActionLede
             label: Closing Primary Action Text
             type: text
+          - name: seeMorePrefix
+            label: See More Card Prefix
+            type: string
+          - name: videoLabel
+            label: Video Badge Label
+            type: string
       - name: notFound
         label: 404 Copy
         type: object

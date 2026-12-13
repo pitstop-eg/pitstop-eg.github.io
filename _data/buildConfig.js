@@ -10,6 +10,7 @@ module.exports = ({ eleventy }) => {
   return {
     workerOrigin,
     briefsEndpoint: `${workerOrigin}/api/briefs`,
+    socialEndpoint: `${workerOrigin}/api/social`,
     analyticsToken: "30e80babef8b42ae81f77499024b2209",
     googleSiteVerification: "dUAGVM5Hosa2zhPNbyvMe-MDZ0LRWvYSSa55SpGVs4M",
     tagline: "EVERY BRAND DESERVES A PIT STOP.",
