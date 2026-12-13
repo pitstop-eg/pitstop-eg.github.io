@@ -31,3 +31,11 @@ _Avoid_: Message, lead, ticket, inquiry
 **Social Post**:
 A preview card on the Our Social page linking to an original post on PitStop's Facebook, Instagram, or TikTok channels — covering both agency updates and client work.
 _Avoid_: Embed, widget, feed item, portfolio piece
+
+**Workspace** (Social Posts):
+The working set of Social Posts manageable in `/admin` — at most 10 non-pinned, non-**archived** posts per platform. Only workspace posts can be drag-reordered.
+_Avoid_: Page 1, recent posts
+
+**Archive** (Social Posts):
+Every synced Social Post is retained; posts outside the **workspace** sit in the archive — excluded from the public feed and reordering, but searchable and restorable. Archiving never deletes the post; permanent deletion is manual only.
+_Avoid_: Deleted, expired
