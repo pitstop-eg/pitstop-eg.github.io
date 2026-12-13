@@ -214,7 +214,7 @@ async function publicSocial(request, env, cors) {
   let rows;
   try {
     ({ results: rows } = await env.DB.prepare(
-      `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE is_hidden = 0 AND is_archived = 0`,
+      `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE is_hidden = 0`,
     ).all());
   } catch (err) {
     console.error("Failed to load social posts", err);
@@ -368,8 +368,10 @@ async function recordSyncState(env, platform, error, now) {
   } catch { /* sync state is optional metadata */ }
 }
 
-async function recordTikTokSyncState(env, error, now) {
-  return recordSyncState(env, "tiktok", error, now);
+// Shared failure path: record the error, then alert (rate-limited).
+async function recordSyncFailure(env, platform, error, now) {
+  await recordSyncState(env, platform, error, now);
+  await maybeAlertSyncFailure(env, platform, error, now);
 }
 
 // Rate-limited failure alert: at most one Telegram message per platform per
@@ -383,15 +385,7 @@ async function maybeAlertSyncFailure(env, platform, error, now = new Date().toIS
     ).bind(platform).first();
     const lastAlert = Date.parse(row?.last_alert_at || "");
     if (!Number.isNaN(lastAlert) && Date.now() - lastAlert < ALERT_THROTTLE_MS) return false;
-    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: env.TELEGRAM_CHAT_ID,
-        text: `PitStop social sync failed (${platform}): ${String(error).slice(0, 1000)}\nStale posts are still being served.`,
-      }),
-      signal: AbortSignal.timeout(5000),
-    });
+    const res = await sendTelegramMessage(env, `PitStop social sync failed (${platform}): ${String(error).slice(0, 1000)}\nStale posts are still being served.`);
     if (!res.ok) return false;
     await env.DB.prepare("UPDATE social_sync_state SET last_alert_at = ? WHERE platform = ?").bind(now, platform).run();
     return true;
@@ -443,7 +437,7 @@ async function markTikTokSourceError(env, source, message, now = new Date().toIS
   try {
     await env.DB.prepare("UPDATE tiktok_sources SET last_error = ? WHERE id = ?").bind(error, source.id).run();
   } catch { /* the returned error still surfaces the failure */ }
-  await recordTikTokSyncState(env, error, now);
+  await recordSyncState(env, "tiktok", error, now);
   return { ...source, last_error: error };
 }
 
@@ -469,10 +463,6 @@ async function persistThumbnail(env, platform, externalId, thumbnailUrl, existin
   } catch {
     return fallback;
   }
-}
-
-function persistTikTokThumbnail(env, externalId, thumbnailUrl, existing) {
-  return persistThumbnail(env, "tiktok", externalId, thumbnailUrl, existing);
 }
 
 async function syncTikTokSource(env, source) {
@@ -514,7 +504,7 @@ async function syncTikTokSource(env, source) {
     if (!thumbnailUrl) thumbnailUrl = meta.thumbnailUrl || null;
   }
   if (!caption) caption = storedCaption;
-  const thumb = await persistTikTokThumbnail(env, externalId, thumbnailUrl, existing);
+  const thumb = await persistThumbnail(env, "tiktok", externalId, thumbnailUrl, existing);
   const postId = `tiktok-${externalId}`;
   await env.DB.prepare(SOCIAL_POST_UPSERT_SQL).bind(
     postId, "tiktok", externalId, parsed.url, tiktokMediaType(parsed, oembed),
@@ -524,7 +514,7 @@ async function syncTikTokSource(env, source) {
   await env.DB.prepare("UPDATE tiktok_sources SET published_at = ?, last_synced_at = ?, last_error = NULL WHERE id = ?")
     .bind(publishedAt, now, source.id).run();
   await enforceWorkspaceCap(env, "tiktok");
-  await recordTikTokSyncState(env, null, now);
+  await recordSyncState(env, "tiktok", null, now);
   const post = await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE id = ?`).bind(postId).first();
   return { source: { ...source, published_at: publishedAt, last_synced_at: now, last_error: null }, post };
 }
@@ -653,8 +643,7 @@ async function syncMetaPlatform(env, platform, syncFn) {
     return { platform, synced, failed: 0, error: null };
   } catch (err) {
     const error = String(err?.message || err).slice(0, 500);
-    await recordSyncState(env, platform, error, now);
-    await maybeAlertSyncFailure(env, platform, error, now);
+    await recordSyncFailure(env, platform, error, now);
     return { platform, synced: 0, failed: 1, error };
   }
 }
@@ -670,16 +659,14 @@ async function syncAllSocial(env) {
     const failures = tiktok.filter((r) => r.error);
     if (failures.length > 0) {
       const error = `TikTok sync failed for ${failures.length} of ${tiktok.length} source(s): ${failures[0].error}`.slice(0, 500);
-      await recordSyncState(env, "tiktok", error, now);
-      await maybeAlertSyncFailure(env, "tiktok", error, now);
+      await recordSyncFailure(env, "tiktok", error, now);
       results.push({ platform: "tiktok", synced: tiktok.length - failures.length, failed: failures.length, error });
     } else {
       results.push({ platform: "tiktok", synced: tiktok.length, failed: 0, error: null });
     }
   } catch (err) {
     const error = String(err?.message || err).slice(0, 500);
-    await recordSyncState(env, "tiktok", error, now);
-    await maybeAlertSyncFailure(env, "tiktok", error, now);
+    await recordSyncFailure(env, "tiktok", error, now);
     results.push({ platform: "tiktok", synced: 0, failed: 1, error });
   }
   return results;
@@ -922,6 +909,16 @@ function renderSubmissionHtml({ ok, error, page }) {
 </html>`;
 }
 
+async function sendTelegramMessage(env, text, extra = {}) {
+  return fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text, ...extra }),
+    // A hung Telegram must not hold the caller's request open.
+    signal: AbortSignal.timeout(5000),
+  });
+}
+
 async function notifyTelegram(env, brief, origin) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
     console.error("Telegram notification skipped: credentials are not configured");
@@ -949,13 +946,7 @@ async function notifyTelegram(env, brief, origin) {
   const body = fitEscaped(brief.message, TELEGRAM_LIMIT - header.length - footer.length);
   const messageText = `${header}${body}${footer}`;
 
-  const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: messageText, parse_mode: "HTML" }),
-    // A hung Telegram must not hold the visitor's request open.
-    signal: AbortSignal.timeout(5000),
-  });
+  const res = await sendTelegramMessage(env, messageText, { parse_mode: "HTML" });
 
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
@@ -1008,7 +999,7 @@ async function adminApi(request, env, pathname, requestUrl) {
       last_alert_at: byPlatform[platform]?.last_alert_at ?? null,
     }));
     const lastSyncAt = platforms.reduce((max, p) => (p.last_success_at && (!max || p.last_success_at > max) ? p.last_success_at : max), null);
-    return json({ ok: true, platforms, sync: platforms, last_sync_at: lastSyncAt }, 200);
+    return json({ ok: true, platforms, last_sync_at: lastSyncAt }, 200);
   }
 
   if (pathname === "/admin/api/social/sync") {

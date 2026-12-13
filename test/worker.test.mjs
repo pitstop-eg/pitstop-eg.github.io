@@ -1331,12 +1331,15 @@ test("workspace cap after sync archives bottom non-pinned over 10 per platform, 
     permalink_url: `https://facebook.example/${i}`,
     created_time: `2026-12-${String(20 - i).padStart(2, "0")}T10:00:00+0000`,
   }));
-  const e = socialEnv(fakeSocialDb(posts, [], []), fakeR2(), META_ENV);
+  const media = fakeR2({ "facebook-pin.jpg": { body: "pin", httpMetadata: { contentType: "image/jpeg" } } });
+  const e = socialEnv(fakeSocialDb(posts, [], []), media, META_ENV);
   const cookie = makeCookie();
   await withFetch(metaFetch({ fbBody: { data: fbData }, igBody: { data: [] } }), async () => {
     const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/sync", cookie, {}), e);
     assert.equal(res.status, 200);
   });
+  const r2AfterFirstSync = media.map.size;
+  assert.ok(media.map.has("facebook-999_11.jpg"), "archived post keeps its R2 thumbnail");
   assert.equal(posts.length, 13, "sync never deletes rows");
   const fb = posts.filter((p) => p.platform === "facebook");
   assert.equal(fb.filter((p) => !p.is_archived && !p.is_pinned).length, 10, "cap is 10 non-archived non-pinned");
@@ -1349,6 +1352,7 @@ test("workspace cap after sync archives bottom non-pinned over 10 per platform, 
   });
   assert.equal(posts.length, 13);
   assert.equal(posts.find((p) => p.external_id === "999_11").is_archived, 1, "archived flag preserved across re-sync");
+  assert.equal(media.map.size, r2AfterFirstSync, "re-sync archiving deletes no R2 objects");
 });
 
 test("archived posts are excluded from public feed, workspace list, and reorder; curation accepts is_archived", async () => {
@@ -1406,7 +1410,9 @@ test("archive search by caption/platform/date is capped, restore appends to work
   assert.equal(restored.sort_order, 2, "restored post appended to workspace end");
   assert.deepEqual([posts.find((p) => p.id === "fb-a").sort_order, posts.find((p) => p.id === "fb-b").sort_order], [0, 1], "workspace renumbered in display order");
 
-  // Permanent delete: refused for workspace posts, removes archived row + thumbnail.
+  // Permanent delete requires auth + same-origin, is refused for workspace posts, and removes archived row + thumbnail.
+  assert.equal((await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/fb-e`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: "{}" }), e)).status, 401);
+  assert.equal((await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/fb-e`, { method: "DELETE", headers: { Cookie: cookie, Origin: "https://evil.example", "Content-Type": "application/json" }, body: "{}" }), e)).status, 403);
   assert.equal((await worker.fetch(tiktokAdmin("DELETE", "/admin/api/social/posts/fb-a", cookie, {}), e)).status, 400);
   assert.ok(posts.some((p) => p.id === "fb-a"));
   const del = await worker.fetch(tiktokAdmin("DELETE", "/admin/api/social/posts/fb-e", cookie, {}), e);
