@@ -413,6 +413,12 @@ content:
           - name: noJsNotice
             label: No-JS Fallback Notice
             type: text
+          - name: copyLabel
+            label: Copy Handle Label
+            type: string
+          - name: copiedLabel
+            label: Copied Confirmation Label
+            type: string
           - name: primaryActionHeading
             label: Closing Primary Action Heading
             type: string
@@ -714,6 +720,12 @@ content:
           - name: noJsNotice
             label: No-JS Fallback Notice
             type: text
+          - name: copyLabel
+            label: Copy Handle Label
+            type: string
+          - name: copiedLabel
+            label: Copied Confirmation Label
+            type: string
           - name: primaryActionHeading
             label: Closing Primary Action Heading
             type: string

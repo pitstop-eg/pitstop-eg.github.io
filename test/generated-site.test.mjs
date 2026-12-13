@@ -62,6 +62,7 @@ test("build outputs both languages, markdown mirrors, 404, sitemap, and discover
     "assets/js/form.js",
     "assets/js/menu.js",
     "assets/js/carousel.js",
+    "assets/js/copy.js",
     ".well-known/ai-catalog.json",
     ".well-known/agent-skills/index.json",
     ".well-known/agent-skills/pitstop-site-guide.md",
@@ -207,6 +208,26 @@ test("social pages render platform sections in order with handles, Follow links,
     assert.ok(md.includes(siteData.social.instagramHandle), `${file} missing handle`);
     assert.ok(md.includes(siteData.social.tiktok), `${file} missing profile link`);
   }
+});
+
+test("social handles are copy buttons with a touch-visible copy icon", () => {
+  const siteData = JSON.parse(readFileSync(new URL("_data/site.json", root), "utf8"));
+  const handles = [siteData.social.facebookHandle, siteData.social.instagramHandle, siteData.social.tiktokHandle];
+  for (const [file, locale] of [
+    ["social/index.html", "ar"],
+    ["en/social/index.html", "en"],
+  ]) {
+    const html = read(file);
+    const data = JSON.parse(readFileSync(new URL(`_data/${locale}.json`, root), "utf8"));
+    for (const handle of handles) {
+      assert.ok(html.includes(`data-copy="${handle}"`), `${file} missing copy button for ${handle}`);
+    }
+    assert.match(html, /assets\/js\/copy\.js/, `${file} missing copy.js script`);
+    assert.ok(html.includes(data.socialPage.copyLabel), `${file} missing copy label`);
+    assert.ok(html.includes(data.socialPage.copiedLabel), `${file} missing copied label`);
+  }
+  const css = read("style.css");
+  assert.match(css, /@media \(hover: none\)/, "copy icon must stay visible on touch devices");
 });
 
 test("PagesCMS schema exposes social handles and social page copy", () => {

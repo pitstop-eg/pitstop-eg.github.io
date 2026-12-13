@@ -139,6 +139,8 @@
     "lede": "See our latest work and updates on Facebook, Instagram and TikTok, and follow us to stay up to date.",
     "followLabel": "Follow us on",
     "noJsNotice": "Enable JavaScript to see our latest posts here, or follow us directly using the button above.",
+    "copyLabel": "Copy",
+    "copiedLabel": "Copied",
     "primaryActionHeading": "Got a project or an idea?",
     "primaryActionLede": "Tell us about it in a few lines and we'll get back to you soon."
   },
