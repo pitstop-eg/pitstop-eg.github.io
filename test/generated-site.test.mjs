@@ -122,24 +122,23 @@ test("sitemap lists Arabic and English homepages and excludes 404", () => {
 
 test("social pages are bilingual with reciprocal hreflang, canonical, and language switch", () => {
   const cases = [
-    ["social/index.html", "ar", "rtl", "/", "/social/", "/en/social/"],
-    ["en/social/index.html", "en", "ltr", "/en/", "/social/", "/en/social/"],
+    ["social/index.html", "ar", "rtl", "/social/", "/en/social/", "../en/social/"],
+    ["en/social/index.html", "en", "ltr", "/social/", "/en/social/", "../../social/"],
   ];
-  for (const [file, lang, dir, otherHome, arPath, enPath] of cases) {
+  for (const [file, lang, dir, arPath, enPath, switchHref] of cases) {
     const html = read(file);
     assert.match(html, new RegExp(`<html lang="${lang}" dir="${dir}">`), file);
     assert.match(html, new RegExp(`<link rel="canonical" href="https://pitstop-eg\\.github\\.io${lang === "ar" ? arPath : enPath}">`), file);
     assert.match(html, new RegExp(`hreflang="ar" href="https://pitstop-eg\\.github\\.io${arPath}"`), file);
     assert.match(html, new RegExp(`hreflang="en" href="https://pitstop-eg\\.github\\.io${enPath}"`), file);
     // language switch points at the other locale's social page
-    const other = lang === "ar" ? enPath : arPath;
-    assert.ok(
-      html.includes(`lang="${lang === "ar" ? "en" : "ar"}"`) && html.includes(other),
-      `${file} missing language switch to ${other}`,
+    assert.match(
+      html,
+      new RegExp(`class="lang-switch" href="${switchHref.replace(/\//g, "\\/")}" lang="${lang === "ar" ? "en" : "ar"}"`),
+      `${file} missing language switch to ${switchHref}`,
     );
     assert.match(html, /property="og:url"/, file);
     assert.match(html, /application\/ld\+json/, `${file} missing structured data`);
-    void otherHome;
   }
   const sitemap = read("sitemap.xml");
   assert.match(sitemap, /<loc>https:\/\/pitstop-eg\.github\.io\/social\/<\/loc>/);

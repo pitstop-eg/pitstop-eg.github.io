@@ -413,11 +413,11 @@ content:
           - name: noJsNotice
             label: No-JS Fallback Notice
             type: text
-          - name: ctaHeading
-            label: Closing CTA Heading
+          - name: primaryActionHeading
+            label: Closing Primary Action Heading
             type: string
-          - name: ctaLede
-            label: Closing CTA Text
+          - name: primaryActionLede
+            label: Closing Primary Action Text
             type: text
       - name: notFound
         label: 404 Copy
@@ -714,11 +714,11 @@ content:
           - name: noJsNotice
             label: No-JS Fallback Notice
             type: text
-          - name: ctaHeading
-            label: Closing CTA Heading
+          - name: primaryActionHeading
+            label: Closing Primary Action Heading
             type: string
-          - name: ctaLede
-            label: Closing CTA Text
+          - name: primaryActionLede
+            label: Closing Primary Action Text
             type: text
       - name: notFound
         label: 404 Copy

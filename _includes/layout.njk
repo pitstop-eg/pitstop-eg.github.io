@@ -12,9 +12,9 @@
 {%- set socialPath = "/social/" if isAr else "/en/social/" -%}
 {%- set homePath = "/" if isAr else "/en/" -%}
 {%- set anchorPrefix = "" if pageKind == "home" else homePath -%}
-{%- set metaTitle = metaTitle or (copy.socialPage.metaTitle if pageKind == "social" else copy.meta.title) -%}
-{%- set metaDescription = metaDescription or (copy.socialPage.metaDescription if pageKind == "social" else copy.meta.description) -%}
-{%- set ogImageAlt = ogImageAlt or copy.meta.ogImageAlt -%}
+{%- set metaTitle = copy.socialPage.metaTitle if pageKind == "social" else copy.meta.title -%}
+{%- set metaDescription = copy.socialPage.metaDescription if pageKind == "social" else copy.meta.description -%}
+{%- set ogImageAlt = copy.meta.ogImageAlt -%}
 <!DOCTYPE html>
 <html lang="{{ locale }}" dir="{{ dir }}">
 <head>
