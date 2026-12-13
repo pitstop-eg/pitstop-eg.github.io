@@ -1123,6 +1123,14 @@ test("production upsert SQL preserves editorial flags when executed against real
 test("admin.html exposes TikTok curation wired to /admin/api/social/tiktok", () => {
   const html = readFileSync(new URL("../worker/public/admin.html", import.meta.url), "utf8");
   assert.match(html, /id="tiktok-form"/);
+  // Add form lives in a modal dialog opened from the Social Posts header.
+  assert.match(html, /<dialog id="tiktok-dialog"/);
+  assert.match(html, /id="tiktok-add-open"/);
+  assert.match(html, /showModal\(\)/);
+  // TikTok source controls are merged into the matching post row (no separate sources list for synced posts).
+  assert.match(html, /buildSourceControls/);
+  assert.match(html, /sourceMatchesPost/);
+  assert.match(html, /id="tiktok-orphans"/);
   assert.match(html, /\/admin\/api\/social\/tiktok/);
   assert.match(html, /TikTok/);
   assert.match(html, /datetime-local|Publish date/);
