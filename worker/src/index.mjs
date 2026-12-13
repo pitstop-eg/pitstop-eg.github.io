@@ -48,6 +48,7 @@ function cookieAttrs(secure) {
 }
 const SOCIAL_COLUMNS = "id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, is_hidden, is_pinned, sort_order, source, raw_updated_at, created_at";
 const SOCIAL_PLATFORMS = ["facebook", "instagram", "tiktok"];
+const TIKTOK_SOURCE_COLUMNS = "id, url, published_at, last_synced_at, last_error, created_at";
 const BRIEF_COLUMNS = "id, name, phone, brand, budget, email, lanes, message, page, created_at, is_read";
 const DEFAULT_PAGE_SIZE = 8;
 const FILTER_WHERE = { unread: " WHERE is_read = 0", read: " WHERE is_read = 1" };
@@ -253,6 +254,184 @@ async function socialMedia(request, env, pathname, cors) {
   const etag = object.httpEtag;
   if (etag) headers.ETag = etag;
   return new Response(request.method === "HEAD" ? null : (object.body ?? object), { status: 200, headers });
+}
+
+// --- TikTok curation: curated URLs resolved via oEmbed into social_posts ---
+
+function shortHash(value) {
+  let hash = 5381;
+  for (let i = 0; i < value.length; i += 1) hash = (((hash << 5) + hash) ^ value.charCodeAt(i)) >>> 0;
+  return hash.toString(16).padStart(8, "0");
+}
+
+function normalizePublishedAt(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/.test(trimmed)) return null;
+  const time = Date.parse(trimmed);
+  if (Number.isNaN(time)) return null;
+  const date = new Date(time);
+  if (date.getUTCFullYear() < 2000 || date.getUTCFullYear() > 2100) return null;
+  return date.toISOString();
+}
+
+// TikTok IDs pack the creation time (seconds) into their upper 32 bits.
+function extractTikTokPublishedAt(externalId) {
+  if (!/^\d{15,}$/.test(String(externalId || ""))) return null;
+  const seconds = Number(BigInt(externalId) >> 32n);
+  if (seconds < 946684800 || seconds > 4102444800) return null;
+  return new Date(seconds * 1000).toISOString();
+}
+
+function parseTikTokUrl(value) {
+  if (typeof value !== "string" || value.trim().length > 2048) return null;
+  let url;
+  try { url = new URL(value.trim()); } catch { return null; }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  const host = url.hostname.toLowerCase();
+  if (host !== "tiktok.com" && !host.endsWith(".tiktok.com")) return null;
+  const pathname = url.pathname.replace(/\/+$/, "") || "/";
+  const match = pathname.match(/\/(video|photo)\/(\d{10,})/);
+  const lastSegment = pathname.split("/").pop() || "";
+  const externalId = match ? match[2] : (/^\d{15,}$/.test(lastSegment) ? lastSegment : null);
+  return { url: `https://${host}${pathname}`, externalId, kind: match ? match[1] : null };
+}
+
+function tiktokMediaType(parsed, oembed) {
+  if (parsed.kind === "photo" || oembed.type === "photo") return "photo";
+  if (oembed.type === "video" || parsed.kind === "video") return "video";
+  return "image";
+}
+
+function resolveTikTokExternalId(parsed, oembed) {
+  if (parsed.externalId) return parsed.externalId;
+  if (/^\d+$/.test(String(oembed.embed_product_id || ""))) return String(oembed.embed_product_id);
+  const fromHtml = String(oembed.html || "").match(/data-video-id="(\d+)"/);
+  if (fromHtml) return fromHtml[1];
+  return `url-${shortHash(parsed.url)}`;
+}
+
+async function fetchTikTokOembed(url) {
+  const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`TikTok oEmbed responded ${res.status}`);
+  let data;
+  try { data = await res.json(); } catch { throw new Error("TikTok oEmbed returned invalid JSON"); }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("TikTok oEmbed returned invalid JSON");
+  return data;
+}
+
+async function recordTikTokSyncState(env, error, now) {
+  try {
+    await env.DB.prepare(
+      "INSERT INTO social_sync_state (platform, last_attempt_at, last_success_at, last_error) VALUES (?, ?, ?, ?) ON CONFLICT(platform) DO UPDATE SET last_attempt_at = excluded.last_attempt_at, last_success_at = COALESCE(excluded.last_success_at, social_sync_state.last_success_at), last_error = excluded.last_error",
+    ).bind("tiktok", now, error ? null : now, error).run();
+  } catch { /* sync state is optional metadata */ }
+}
+
+async function markTikTokSourceError(env, source, message, now = new Date().toISOString()) {
+  const error = String(message).slice(0, 500);
+  try {
+    await env.DB.prepare("UPDATE tiktok_sources SET last_error = ? WHERE id = ?").bind(error, source.id).run();
+  } catch { /* the returned error still surfaces the failure */ }
+  await recordTikTokSyncState(env, error, now);
+  return { ...source, last_error: error };
+}
+
+async function persistTikTokThumbnail(env, externalId, thumbnailUrl, existing) {
+  const fallback = existing?.thumbnail_key
+    ? { thumbnail_key: existing.thumbnail_key, has_media: existing.has_media ? 1 : 0 }
+    : { thumbnail_key: null, has_media: 0 };
+  if (typeof thumbnailUrl !== "string" || !thumbnailUrl) return fallback;
+  try {
+    const res = await fetch(thumbnailUrl, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`Thumbnail responded ${res.status}`);
+    const bytes = await res.arrayBuffer();
+    if (!bytes.byteLength) throw new Error("Thumbnail was empty");
+    let contentType = (res.headers.get("content-type") || "image/jpeg").split(";")[0].trim().toLowerCase();
+    if (!contentType.startsWith("image/")) contentType = "image/jpeg";
+    const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : contentType === "image/gif" ? "gif" : "jpg";
+    if (!env.MEDIA?.put) throw new Error("R2 media bucket is not configured");
+    const key = `tiktok-${externalId}-${shortHash(thumbnailUrl)}.${ext}`;
+    await env.MEDIA.put(key, bytes, { httpMetadata: { contentType } });
+    return { thumbnail_key: key, has_media: 1 };
+  } catch {
+    return fallback;
+  }
+}
+
+async function syncTikTokSource(env, source) {
+  const now = new Date().toISOString();
+  const parsed = parseTikTokUrl(source.url);
+  if (!parsed) {
+    const error = "Not a valid TikTok post URL.";
+    return { source: await markTikTokSourceError(env, source, error, now), error };
+  }
+  // A stored date (auto-extracted on add, or manually edited) wins over re-extraction.
+  const publishedAt = normalizePublishedAt(source.published_at) || extractTikTokPublishedAt(parsed.externalId) || now;
+
+  let oembed;
+  try {
+    oembed = await fetchTikTokOembed(parsed.url);
+  } catch (err) {
+    const error = `TikTok oEmbed fetch failed: ${err?.message || err}`;
+    return { source: await markTikTokSourceError(env, source, error, now), error: error.slice(0, 500) };
+  }
+
+  const externalId = resolveTikTokExternalId(parsed, oembed);
+  const existing = await env.DB.prepare(
+    `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE platform = ? AND external_id = ?`,
+  ).bind("tiktok", externalId).first();
+  const thumb = await persistTikTokThumbnail(env, externalId, oembed.thumbnail_url, existing);
+  const postId = `tiktok-${externalId}`;
+  await env.DB.prepare(
+    "INSERT INTO social_posts (id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, source, raw_updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(platform, external_id) DO UPDATE SET permalink = excluded.permalink, media_type = excluded.media_type, caption = excluded.caption, published_at = excluded.published_at, thumbnail_key = excluded.thumbnail_key, has_media = excluded.has_media, source = excluded.source, raw_updated_at = excluded.raw_updated_at",
+  ).bind(
+    postId, "tiktok", externalId, parsed.url, tiktokMediaType(parsed, oembed),
+    typeof oembed.title === "string" ? oembed.title.slice(0, 5000) : "",
+    publishedAt, thumb.thumbnail_key, thumb.has_media, "oembed", now, existing?.created_at || now,
+  ).run();
+  await env.DB.prepare("UPDATE tiktok_sources SET published_at = ?, last_synced_at = ?, last_error = NULL WHERE id = ?")
+    .bind(publishedAt, now, source.id).run();
+  await recordTikTokSyncState(env, null, now);
+  const post = await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE id = ?`).bind(postId).first();
+  return { source: { ...source, published_at: publishedAt, last_synced_at: now, last_error: null }, post };
+}
+
+async function syncAllTikTokSources(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT ${TIKTOK_SOURCE_COLUMNS} FROM tiktok_sources ORDER BY created_at ASC`,
+  ).all();
+  const out = [];
+  for (const source of results || []) {
+    try {
+      out.push(await syncTikTokSource(env, source));
+    } catch (err) {
+      const error = String(err?.message || err).slice(0, 500);
+      out.push({ source: await markTikTokSourceError(env, source, error), error });
+    }
+  }
+  return out;
+}
+
+async function tiktokPostForSource(env, source) {
+  const parsed = parseTikTokUrl(source.url);
+  if (parsed?.externalId) {
+    const byId = await env.DB.prepare(
+      `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE platform = ? AND external_id = ?`,
+    ).bind("tiktok", parsed.externalId).first();
+    if (byId) return byId;
+  }
+  return env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE permalink = ?`)
+    .bind(parsed?.url || source.url).first();
+}
+
+async function parseJsonObject(request) {
+  let body;
+  try { body = await request.json(); } catch { return null; }
+  return body && typeof body === "object" && !Array.isArray(body) ? body : null;
 }
 
 function normalizePage(value) {
@@ -585,6 +764,108 @@ async function adminApi(request, env, pathname, requestUrl) {
       .bind(isHidden, isPinned, sortOrder, id).run();
     if (!result.meta?.changes) return json({ ok: false, error: "Social post not found." }, 404);
     return json({ ok: true, post: { ...existing, is_hidden: isHidden, is_pinned: isPinned, sort_order: sortOrder } }, 200);
+  }
+
+  if (pathname === "/admin/api/social/tiktok") {
+    if (request.method === "GET") {
+      const { results } = await env.DB.prepare(
+        `SELECT ${TIKTOK_SOURCE_COLUMNS} FROM tiktok_sources ORDER BY created_at ASC`,
+      ).all();
+      return json({ ok: true, sources: results || [] }, 200);
+    }
+    if (request.method !== "POST") return methodNotAllowed();
+    const rejected = mutationRejected(request, env, requestUrl);
+    if (rejected) return rejected;
+    const body = await parseJsonObject(request);
+    if (!body) return json({ ok: false, error: "Expected JSON." }, 400);
+    if (Object.keys(body).some((k) => !["url", "published_at"].includes(k))) return json({ ok: false, error: "Unknown field." }, 400);
+    const parsed = parseTikTokUrl(body.url);
+    if (!parsed) return json({ ok: false, error: "A valid TikTok post URL is required." }, 400);
+    let publishedAt = null;
+    if ("published_at" in body && body.published_at !== null && body.published_at !== "") {
+      publishedAt = normalizePublishedAt(body.published_at);
+      if (!publishedAt) return json({ ok: false, error: "published_at must be a valid date." }, 400);
+    }
+    const duplicate = await env.DB.prepare(`SELECT ${TIKTOK_SOURCE_COLUMNS} FROM tiktok_sources WHERE url = ?`)
+      .bind(parsed.url).first();
+    if (duplicate) return json({ ok: false, error: "This TikTok URL is already curated.", source: duplicate }, 409);
+    const now = new Date().toISOString();
+    const source = {
+      id: crypto.randomUUID(), url: parsed.url,
+      published_at: publishedAt || extractTikTokPublishedAt(parsed.externalId) || now,
+      last_synced_at: null, last_error: null, created_at: now,
+    };
+    await env.DB.prepare(
+      "INSERT INTO tiktok_sources (id, url, published_at, last_synced_at, last_error, created_at) VALUES (?, ?, ?, NULL, NULL, ?)",
+    ).bind(source.id, source.url, source.published_at, source.created_at).run();
+    const result = await syncTikTokSource(env, source);
+    if (result.error) return json({ ok: false, error: result.error, source: result.source }, 502);
+    return json({ ok: true, source: result.source, post: result.post }, 201);
+  }
+
+  if (pathname === "/admin/api/social/tiktok/sync") {
+    if (request.method !== "POST") return methodNotAllowed();
+    const rejected = mutationRejected(request, env, requestUrl);
+    if (rejected) return rejected;
+    const results = await syncAllTikTokSources(env);
+    const failed = results.filter((r) => r.error).length;
+    return json({ ok: failed === 0, results, synced: results.length - failed, failed }, 200);
+  }
+
+  const tiktokSyncMatch = pathname.match(/^\/admin\/api\/social\/tiktok\/([^/]+)\/sync$/);
+  if (tiktokSyncMatch) {
+    if (request.method !== "POST") return methodNotAllowed();
+    const rejected = mutationRejected(request, env, requestUrl);
+    if (rejected) return rejected;
+    const id = decodeId(tiktokSyncMatch[1]);
+    if (id === null) return json({ ok: false, error: "TikTok source not found." }, 404);
+    const source = await env.DB.prepare(`SELECT ${TIKTOK_SOURCE_COLUMNS} FROM tiktok_sources WHERE id = ?`).bind(id).first();
+    if (!source) return json({ ok: false, error: "TikTok source not found." }, 404);
+    const result = await syncTikTokSource(env, source);
+    if (result.error) return json({ ok: false, error: result.error, source: result.source }, 502);
+    return json({ ok: true, source: result.source, post: result.post }, 200);
+  }
+
+  const tiktokMatch = pathname.match(/^\/admin\/api\/social\/tiktok\/([^/]+)$/);
+  if (tiktokMatch) {
+    const id = decodeId(tiktokMatch[1]);
+    if (id === null) return json({ ok: false, error: "TikTok source not found." }, 404);
+
+    if (request.method === "DELETE") {
+      const rejected = mutationRejected(request, env, requestUrl);
+      if (rejected) return rejected;
+      const source = await env.DB.prepare(`SELECT ${TIKTOK_SOURCE_COLUMNS} FROM tiktok_sources WHERE id = ?`).bind(id).first();
+      if (!source) return json({ ok: false, error: "TikTok source not found." }, 404);
+      const post = await tiktokPostForSource(env, source);
+      await env.DB.prepare("DELETE FROM tiktok_sources WHERE id = ?").bind(id).run();
+      if (post) {
+        await env.DB.prepare("DELETE FROM social_posts WHERE id = ?").bind(post.id).run();
+        if (post.thumbnail_key && env.MEDIA?.delete) {
+          try { await env.MEDIA.delete(post.thumbnail_key); } catch { /* R2 cleanup is best-effort */ }
+        }
+      }
+      return json({ ok: true }, 200);
+    }
+
+    if (request.method !== "POST") return methodNotAllowed();
+    const rejected = mutationRejected(request, env, requestUrl);
+    if (rejected) return rejected;
+    const body = await parseJsonObject(request);
+    if (!body) return json({ ok: false, error: "Expected JSON." }, 400);
+    if (Object.keys(body).some((k) => k !== "published_at")) return json({ ok: false, error: "Unknown field." }, 400);
+    if (!("published_at" in body)) return json({ ok: false, error: "published_at is required." }, 400);
+    const publishedAt = normalizePublishedAt(body.published_at);
+    if (!publishedAt) return json({ ok: false, error: "published_at must be a valid date." }, 400);
+    const source = await env.DB.prepare(`SELECT ${TIKTOK_SOURCE_COLUMNS} FROM tiktok_sources WHERE id = ?`).bind(id).first();
+    if (!source) return json({ ok: false, error: "TikTok source not found." }, 404);
+    await env.DB.prepare("UPDATE tiktok_sources SET published_at = ? WHERE id = ?").bind(publishedAt, id).run();
+    const post = await tiktokPostForSource(env, source);
+    let updatedPost = null;
+    if (post) {
+      await env.DB.prepare("UPDATE social_posts SET published_at = ? WHERE id = ?").bind(publishedAt, post.id).run();
+      updatedPost = { ...post, published_at: publishedAt };
+    }
+    return json({ ok: true, source: { ...source, published_at: publishedAt }, post: updatedPost }, 200);
   }
 
   if (pathname === "/admin/api/briefs") {

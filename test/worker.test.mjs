@@ -483,13 +483,72 @@ test("worker static pages and assets carry PitStop brand marks and tokens", () =
 
 // Social posts (Ticket 02): public feed, R2 media, admin curation.
 
-function fakeSocialDb(posts = [], syncRows = []) {
+function fakeSocialDb(posts = [], syncRows = [], sources = []) {
   return {
+    sources,
+    posts,
+    syncRows,
     prepare(sql) {
       const statement = {
         args: [],
         bind(...args) { statement.args = args; return statement; },
         async run() {
+          if (/INSERT INTO tiktok_sources/i.test(sql)) {
+            const [id, url, publishedAt, createdAt] = statement.args;
+            sources.push({ id, url, published_at: publishedAt, last_synced_at: null, last_error: null, created_at: createdAt });
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (/UPDATE tiktok_sources SET published_at = \?, last_synced_at/i.test(sql)) {
+            const [publishedAt, syncedAt, id] = statement.args;
+            const row = sources.find((s) => s.id === id);
+            if (row) { row.published_at = publishedAt; row.last_synced_at = syncedAt; row.last_error = null; }
+            return { success: true, meta: { changes: row ? 1 : 0 } };
+          }
+          if (/UPDATE tiktok_sources SET published_at/i.test(sql)) {
+            const [publishedAt, id] = statement.args;
+            const row = sources.find((s) => s.id === id);
+            if (row) row.published_at = publishedAt;
+            return { success: true, meta: { changes: row ? 1 : 0 } };
+          }
+          if (/UPDATE tiktok_sources SET last_error/i.test(sql)) {
+            const [error, id] = statement.args;
+            const row = sources.find((s) => s.id === id);
+            if (row) row.last_error = error;
+            return { success: true, meta: { changes: row ? 1 : 0 } };
+          }
+          if (/DELETE FROM tiktok_sources/i.test(sql)) {
+            const index = sources.findIndex((s) => s.id === statement.args[0]);
+            if (index >= 0) sources.splice(index, 1);
+            return { success: true, meta: { changes: index >= 0 ? 1 : 0 } };
+          }
+          if (/INSERT INTO social_posts/i.test(sql)) {
+            const [id, platform, externalId, permalink, mediaType, caption, publishedAt, thumbnailKey, hasMedia, source, rawUpdatedAt, createdAt] = statement.args;
+            const row = posts.find((p) => p.platform === platform && p.external_id === externalId);
+            if (row) {
+              Object.assign(row, { permalink, media_type: mediaType, caption, published_at: publishedAt, thumbnail_key: thumbnailKey, has_media: hasMedia, source, raw_updated_at: rawUpdatedAt });
+            } else {
+              posts.push({ id, platform, external_id: externalId, permalink, media_type: mediaType, caption, published_at: publishedAt, thumbnail_key: thumbnailKey, has_media: hasMedia, is_hidden: 0, is_pinned: 0, sort_order: null, source, raw_updated_at: rawUpdatedAt, created_at: createdAt });
+            }
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (/INSERT INTO social_sync_state/i.test(sql)) {
+            const [platform, attempt, success, error] = statement.args;
+            const row = syncRows.find((s) => s.platform === platform);
+            if (row) { row.last_attempt_at = attempt; row.last_success_at = success ?? row.last_success_at ?? null; row.last_error = error; }
+            else syncRows.push({ platform, last_attempt_at: attempt, last_success_at: success, last_error: error, last_alert_at: null });
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (/DELETE FROM social_posts/i.test(sql)) {
+            const index = posts.findIndex((p) => p.id === statement.args[0]);
+            if (index >= 0) posts.splice(index, 1);
+            return { success: true, meta: { changes: index >= 0 ? 1 : 0 } };
+          }
+          if (/UPDATE social_posts SET published_at/i.test(sql)) {
+            const [publishedAt, id] = statement.args;
+            const row = posts.find((p) => p.id === id);
+            if (row) row.published_at = publishedAt;
+            return { success: true, meta: { changes: row ? 1 : 0 } };
+          }
           if (/UPDATE social_posts/i.test(sql)) {
             const [isHidden, isPinned, sortOrder, id] = statement.args;
             const row = posts.find((p) => p.id === id);
@@ -500,16 +559,26 @@ function fakeSocialDb(posts = [], syncRows = []) {
         },
         async all() {
           if (/FROM social_sync_state/i.test(sql)) return { results: syncRows.slice() };
+          if (/FROM tiktok_sources/i.test(sql)) return { results: sources.slice() };
           if (/FROM social_posts/i.test(sql)) {
             let results = posts.slice();
             if (/WHERE is_hidden = 0/i.test(sql)) results = results.filter((p) => !p.is_hidden);
-            if (/WHERE platform = \?/i.test(sql)) results = results.filter((p) => p.platform === statement.args[0]);
+            else if (/WHERE platform = \? AND external_id/i.test(sql)) results = results.filter((p) => p.platform === statement.args[0] && p.external_id === statement.args[1]);
+            else if (/WHERE platform = \?/i.test(sql)) results = results.filter((p) => p.platform === statement.args[0]);
             return { results };
           }
           return { results: [] };
         },
         async first() {
-          if (/FROM social_posts/i.test(sql)) return posts.find((p) => p.id === statement.args[0]) ?? null;
+          if (/FROM tiktok_sources/i.test(sql)) {
+            if (/WHERE url = \?/i.test(sql)) return sources.find((s) => s.url === statement.args[0]) ?? null;
+            return sources.find((s) => s.id === statement.args[0]) ?? null;
+          }
+          if (/FROM social_posts/i.test(sql)) {
+            if (/WHERE platform = \? AND external_id/i.test(sql)) return posts.find((p) => p.platform === statement.args[0] && p.external_id === statement.args[1]) ?? null;
+            if (/WHERE permalink = \?/i.test(sql)) return posts.find((p) => p.permalink === statement.args[0]) ?? null;
+            return posts.find((p) => p.id === statement.args[0]) ?? null;
+          }
           if (/FROM social_sync_state/i.test(sql)) return syncRows[0] ?? null;
           return null;
         },
@@ -521,7 +590,7 @@ function fakeSocialDb(posts = [], syncRows = []) {
 
 function fakeR2(objects = {}) {
   const map = new Map(Object.entries(objects));
-  return { map, async get(key) { return map.get(key) ?? null; }, async put(key, value, opts) { map.set(key, { body: value, httpMetadata: opts?.httpMetadata }); } };
+  return { map, async get(key) { return map.get(key) ?? null; }, async put(key, value, opts) { map.set(key, { body: value, httpMetadata: opts?.httpMetadata }); }, async delete(key) { map.delete(key); } };
 }
 
 function socialEnv(db, media, overrides = {}) {
@@ -667,6 +736,232 @@ test("admin.html exposes Social curation controls wired to /admin/api/social/pos
   assert.match(html, /Pin|Unpin/);
   assert.match(html, /sort_order/);
   assert.match(html, /\.social-actions \.field input:focus-visible\s*\{[^}]*3px solid var\(--red-deep\)/);
+});
+
+// TikTok curation (Ticket 03): oEmbed sync, R2 thumbnails, editable dates.
+const TT_VIDEO_ID = "7301444403323456789"; // upper 32 bits = 1700000000 = 2023-11-14T22:13:20.000Z
+const TT_VIDEO_URL = `https://www.tiktok.com/@pitstop.agency/video/${TT_VIDEO_ID}`;
+const TT_PHOTO_ID = "7559142441947654321";
+const TT_PHOTO_URL = `https://www.tiktok.com/@pitstop.agency/photo/${TT_PHOTO_ID}`;
+const TT_COLUMNS = "id, url, published_at, last_synced_at, last_error, created_at";
+
+async function withFetch(handler, fn) {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => { calls.push(String(url)); return handler(String(url), init); };
+  try { return await fn(calls); } finally { globalThis.fetch = original; }
+}
+
+function tiktokFetch({ oembedStatus = 200, oembedBody, thumbStatus = 200, thumbBody = "jpeg-bytes" } = {}) {
+  return (url) => {
+    if (url.startsWith("https://www.tiktok.com/oembed")) {
+      return oembedStatus === 200
+        ? new Response(JSON.stringify(oembedBody), { status: 200, headers: { "Content-Type": "application/json" } })
+        : new Response("oembed down", { status: oembedStatus });
+    }
+    if (url.startsWith("https://cdn.example/")) {
+      return thumbStatus === 200
+        ? new Response(thumbBody, { status: 200, headers: { "Content-Type": "image/jpeg" } })
+        : new Response("no thumb", { status: thumbStatus });
+    }
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+}
+
+function tiktokAdmin(method, path, cookie, body) {
+  return new Request(`${ORIGIN}${path}`, {
+    method,
+    headers: body === undefined ? { Cookie: cookie } : { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+test("adding a TikTok video URL extracts the publish date from the video ID, resolves oEmbed, and persists the R2 thumbnail", async () => {
+  const posts = []; const sources = []; const syncRows = [];
+  const db = fakeSocialDb(posts, syncRows, sources);
+  const media = fakeR2();
+  const e = socialEnv(db, media);
+  const cookie = makeCookie();
+  await withFetch(tiktokFetch({ oembedBody: { type: "video", title: "PitStop reel", thumbnail_url: "https://cdn.example/thumb.jpg" } }), async (calls) => {
+    const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_VIDEO_URL }), e);
+    assert.equal(res.status, 201);
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.source.published_at, "2023-11-14T22:13:20.000Z");
+    assert.equal(body.source.last_error, null);
+    assert.ok(body.source.last_synced_at);
+    assert.ok(calls[0].startsWith(`https://www.tiktok.com/oembed?url=${encodeURIComponent(TT_VIDEO_URL)}`));
+    assert.equal(posts.length, 1);
+    const [p] = posts;
+    assert.equal(p.platform, "tiktok");
+    assert.equal(p.external_id, TT_VIDEO_ID);
+    assert.equal(p.permalink, TT_VIDEO_URL);
+    assert.equal(p.caption, "PitStop reel");
+    assert.equal(p.media_type, "video");
+    assert.equal(p.published_at, "2023-11-14T22:13:20.000Z");
+    assert.equal(p.has_media, 1);
+    assert.match(p.thumbnail_key, new RegExp(`^tiktok-${TT_VIDEO_ID}-[0-9a-f]+\\.jpg$`));
+    assert.equal(new TextDecoder().decode(media.map.get(p.thumbnail_key).body), "jpeg-bytes");
+    assert.equal(media.map.get(p.thumbnail_key).httpMetadata.contentType, "image/jpeg");
+    assert.equal(body.post.thumbnail_key, p.thumbnail_key);
+    assert.equal(syncRows.find((s) => s.platform === "tiktok")?.last_error, null);
+    assert.ok(syncRows.find((s) => s.platform === "tiktok")?.last_success_at);
+  });
+});
+
+test("TikTok photo URLs are not flagged as video, manual dates override extraction, and short links fall back to now/oEmbed IDs", async () => {
+  const posts = []; const sources = [];
+  const db = fakeSocialDb(posts, [], sources);
+  const e = socialEnv(db, fakeR2());
+  const cookie = makeCookie();
+  await withFetch(tiktokFetch({ oembedBody: { type: "video", title: "Carousel", thumbnail_url: "https://cdn.example/p.jpg" } }), async () => {
+    const manual = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_PHOTO_URL, published_at: "2026-01-02T03:04:05.000Z" }), e);
+    assert.equal(manual.status, 201);
+    assert.equal(posts.find((p) => p.external_id === TT_PHOTO_ID).media_type, "photo");
+    assert.equal(posts.find((p) => p.external_id === TT_PHOTO_ID).published_at, "2026-01-02T03:04:05.000Z");
+    assert.equal(sources.find((s) => s.url === TT_PHOTO_URL).published_at, "2026-01-02T03:04:05.000Z");
+  });
+
+  const before = Date.now();
+  await withFetch(tiktokFetch({ oembedBody: { type: "video", title: "Short", embed_product_id: TT_VIDEO_ID, thumbnail_url: "https://cdn.example/s.jpg" } }), async () => {
+    const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: "https://vm.tiktok.com/abc123/" }), e);
+    assert.equal(res.status, 201);
+    const created = posts.find((p) => p.external_id === TT_VIDEO_ID);
+    assert.ok(created, "external_id comes from oEmbed embed_product_id");
+    assert.ok(Math.abs(Date.parse(created.published_at) - before) < 60_000, `fallback date ~now, got ${created.published_at}`);
+  });
+});
+
+test("manual publish-date edits persist across re-syncs and editorial flags survive, even when the new thumbnail fails", async () => {
+  const existingPost = post({
+    id: `tiktok-${TT_VIDEO_ID}`, platform: "tiktok", external_id: TT_VIDEO_ID, permalink: TT_VIDEO_URL,
+    media_type: "video", caption: "Old caption", published_at: "2023-11-14T22:13:20.000Z",
+    thumbnail_key: "tiktok-old.jpg", has_media: 1, is_hidden: 1, is_pinned: 1, sort_order: 2, source: "oembed",
+  });
+  const posts = [existingPost];
+  const sources = [{ id: "src-1", url: TT_VIDEO_URL, published_at: "2023-11-14T22:13:20.000Z", last_synced_at: "2026-01-01T00:00:00.000Z", last_error: null, created_at: "2026-01-01T00:00:00.000Z" }];
+  const db = fakeSocialDb(posts, [], sources);
+  const e = socialEnv(db, fakeR2({ "tiktok-old.jpg": { body: "old", httpMetadata: { contentType: "image/jpeg" } } }));
+  const cookie = makeCookie();
+
+  const upd = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok/src-1", cookie, { published_at: "2025-05-06" }), e);
+  assert.equal(upd.status, 200);
+  assert.equal(sources[0].published_at, "2025-05-06T00:00:00.000Z");
+  assert.equal(existingPost.published_at, "2025-05-06T00:00:00.000Z");
+
+  await withFetch(tiktokFetch({ oembedBody: { type: "video", title: "New caption", thumbnail_url: "https://cdn.example/down.jpg" }, thumbStatus: 500 }), async () => {
+    const resync = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok/src-1/sync", cookie, {}), e);
+    assert.equal(resync.status, 200);
+  });
+  assert.equal(existingPost.caption, "New caption");
+  assert.equal(existingPost.published_at, "2025-05-06T00:00:00.000Z", "manual date not overwritten by extracted ID date");
+  assert.deepEqual([existingPost.is_hidden, existingPost.is_pinned, existingPost.sort_order], [1, 1, 2]);
+  assert.equal(existingPost.thumbnail_key, "tiktok-old.jpg", "previous R2 thumbnail retained on download failure");
+  assert.equal(existingPost.has_media, 1);
+  assert.equal(sources[0].last_error, null);
+});
+
+test("oEmbed failure surfaces per-URL, records last_error, and retains the previously synced post", async () => {
+  const existingPost = post({
+    id: `tiktok-${TT_VIDEO_ID}`, platform: "tiktok", external_id: TT_VIDEO_ID, permalink: TT_VIDEO_URL,
+    caption: "Last good caption", thumbnail_key: "tiktok-old.jpg", has_media: 1,
+  });
+  const posts = [existingPost];
+  const sources = [{ id: "src-1", url: TT_VIDEO_URL, published_at: "2024-01-01T00:00:00.000Z", last_synced_at: "2026-01-01T00:00:00.000Z", last_error: null, created_at: "2026-01-01T00:00:00.000Z" }];
+  const db = fakeSocialDb(posts, [], sources);
+  const e = socialEnv(db, fakeR2());
+  const cookie = makeCookie();
+
+  await withFetch(tiktokFetch({ oembedStatus: 503 }), async () => {
+    const resync = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok/src-1/sync", cookie, {}), e);
+    assert.equal(resync.status, 502);
+    const body = await resync.json();
+    assert.equal(body.ok, false);
+    assert.match(body.error, /oEmbed/);
+    assert.equal(body.source.id, "src-1");
+  });
+  assert.equal(existingPost.caption, "Last good caption");
+  assert.match(sources[0].last_error, /503|oEmbed/);
+  assert.equal(sources[0].last_synced_at, "2026-01-01T00:00:00.000Z");
+
+  // A failing add still stores the curated URL with its error so /admin can retry or remove it.
+  await withFetch(tiktokFetch({ oembedStatus: 404 }), async () => {
+    const add = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_PHOTO_URL }), e);
+    assert.equal(add.status, 502);
+    const body = await add.json();
+    assert.equal(body.ok, false);
+    assert.equal(body.source.url, TT_PHOTO_URL);
+    assert.match(body.source.last_error, /oEmbed/);
+  });
+  assert.equal(posts.length, 1, "no new post created on oEmbed failure");
+  assert.ok(sources.some((s) => s.url === TT_PHOTO_URL && s.last_error));
+});
+
+test("TikTok source CRUD: list, auth, validation, duplicates, sync-all, and delete removes source, post, and R2 object", async () => {
+  const media = fakeR2({ "tiktok-old.jpg": { body: "old", httpMetadata: { contentType: "image/jpeg" } } });
+  const existingPost = post({ id: `tiktok-${TT_VIDEO_ID}`, platform: "tiktok", external_id: TT_VIDEO_ID, permalink: TT_VIDEO_URL, thumbnail_key: "tiktok-old.jpg", has_media: 1 });
+  const posts = [existingPost];
+  const sources = [{ id: "src-1", url: TT_VIDEO_URL, published_at: null, last_synced_at: null, last_error: "stale error", created_at: "2026-01-01T00:00:00.000Z" }];
+  const db = fakeSocialDb(posts, [], sources);
+  const e = socialEnv(db, media);
+  const cookie = makeCookie();
+
+  for (const req of [
+    tiktokAdmin("GET", "/admin/api/social/tiktok", "", undefined),
+    new Request(`${ORIGIN}/admin/api/social/tiktok`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: "{}" }),
+    new Request(`${ORIGIN}/admin/api/social/tiktok/src-1`, { method: "DELETE", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: "{}" }),
+  ]) assert.equal((await worker.fetch(req, e)).status, 401);
+
+  const list = await worker.fetch(tiktokAdmin("GET", "/admin/api/social/tiktok", cookie), e);
+  assert.equal(list.status, 200);
+  assert.deepEqual((await list.json()).sources.map((s) => s.id), ["src-1"]);
+
+  assert.equal((await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: "https://example.com/not-tiktok" }), e)).status, 400);
+  assert.equal((await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_VIDEO_URL }), e)).status, 409);
+  assert.equal((await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_PHOTO_URL, published_at: "not-a-date" }), e)).status, 400);
+  assert.equal((await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok/nope", cookie, { published_at: "2026-01-01" }), e)).status, 404);
+  assert.equal((await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok/src-1", cookie, { published_at: "bogus" }), e)).status, 400);
+  assert.equal((await worker.fetch(new Request(`${ORIGIN}/admin/api/social/tiktok/src-1`, { method: "DELETE", headers: { Cookie: cookie, Origin: "https://evil.example", "Content-Type": "application/json" }, body: "{}" }), e)).status, 403);
+
+  await withFetch(tiktokFetch({ oembedBody: { type: "video", title: "Synced", thumbnail_url: "https://cdn.example/t.jpg" } }), async () => {
+    const all = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok/sync", cookie, {}), e);
+    assert.equal(all.status, 200);
+    const body = await all.json();
+    assert.equal(body.synced, 1);
+    assert.equal(body.failed, 0);
+    assert.equal(sources[0].last_error, null);
+  });
+  // extracted date was stored by the sync when the source had none
+  assert.equal(sources[0].published_at, "2023-11-14T22:13:20.000Z");
+
+  const del = await worker.fetch(tiktokAdmin("DELETE", "/admin/api/social/tiktok/src-1", cookie, {}), e);
+  assert.equal(del.status, 200);
+  assert.equal(sources.length, 0);
+  assert.equal(posts.length, 0);
+  assert.equal(media.map.has(existingPost.thumbnail_key), false);
+  assert.equal((await worker.fetch(tiktokAdmin("DELETE", "/admin/api/social/tiktok/src-1", cookie, {}), e)).status, 404);
+});
+
+test("thumbnail download failure with no prior thumbnail upserts the post with has_media 0", async () => {
+  const posts = []; const sources = [];
+  const db = fakeSocialDb(posts, [], sources);
+  const e = socialEnv(db, fakeR2());
+  const cookie = makeCookie();
+  await withFetch(tiktokFetch({ oembedBody: { type: "video", title: "No thumb", thumbnail_url: "https://cdn.example/x.jpg" }, thumbStatus: 500 }), async () => {
+    const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_VIDEO_URL }), e);
+    assert.equal(res.status, 201);
+  });
+  assert.equal(posts[0].has_media, 0);
+  assert.equal(posts[0].thumbnail_key, null);
+  assert.equal(posts[0].caption, "No thumb");
+});
+
+test("admin.html exposes TikTok curation wired to /admin/api/social/tiktok", () => {
+  const html = readFileSync(new URL("../worker/public/admin.html", import.meta.url), "utf8");
+  assert.match(html, /id="tiktok-form"/);
+  assert.match(html, /\/admin\/api\/social\/tiktok/);
+  assert.match(html, /TikTok/);
+  assert.match(html, /datetime-local|Publish date/);
 });
 
 test("invalid session signature is rejected", async () => {

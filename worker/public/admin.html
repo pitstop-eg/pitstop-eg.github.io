@@ -660,6 +660,13 @@
   .social-actions .field input:focus { border-bottom-color: var(--red-deep); background: #fff; }
   .social-actions .field input:focus-visible { outline: 3px solid var(--red-deep); outline-offset: 3px; border-bottom-color: var(--red-deep); }
   .badge { font-weight: 700; color: var(--red-deep); }
+  .tiktok-form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin: 1rem 0; }
+  .tiktok-form .tiktok-url-field { flex: 1 1 16rem; }
+  .tiktok-form .field input { color: var(--asphalt); background: #fff; border: 1px solid rgba(10,15,21,.35); width: 100%; }
+  .tiktok-form .field input:focus { border-bottom-color: var(--red-deep); background: #fff; }
+  .tiktok-form .field input:focus-visible { outline: 3px solid var(--red-deep); outline-offset: 3px; border-bottom-color: var(--red-deep); }
+  .tiktok-source a { color: var(--red-deep); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; overflow-wrap: anywhere; }
+  .tiktok-error-text { color: var(--red-deep); font-weight: 600; overflow-wrap: anywhere; }
 
   /* =====================
      RESPONSIVE & ACCESSIBILITY
@@ -774,6 +781,29 @@
         <div id="social-groups"></div>
         <p id="social-empty" class="note" hidden>No social posts synced yet.</p>
         <p id="social-error" class="note is-error" hidden>Could not load social posts.</p>
+
+        <div class="social-group">
+          <h3>TikTok posts</h3>
+          <p>Paste a TikTok video or photo post URL to sync its caption, thumbnail, and publish date (auto-filled from the post ID, editable any time).</p>
+          <form id="tiktok-form" class="tiktok-form">
+            <div class="field tiktok-url-field">
+              <label for="tiktok-url">TikTok post URL</label>
+              <input id="tiktok-url" type="url" required placeholder="https://www.tiktok.com/@pitstop.agency/video/&hellip;">
+            </div>
+            <div class="field">
+              <label for="tiktok-published">Publish date (optional)</label>
+              <input id="tiktok-published" type="datetime-local">
+            </div>
+            <button class="btn-outline" type="submit">Add TikTok post</button>
+          </form>
+          <p id="tiktok-error" class="note is-error" role="alert" hidden></p>
+          <div class="social-actions">
+            <button id="tiktok-sync-all" class="btn-outline" type="button">Sync all TikTok</button>
+          </div>
+          <div id="tiktok-sources"></div>
+          <p id="tiktok-empty" class="note" hidden>No curated TikTok URLs yet.</p>
+          <p id="tiktok-load-error" class="note is-error" hidden>Could not load TikTok sources.</p>
+        </div>
       </section>
     </div>
   </section>
@@ -1026,6 +1056,122 @@
     });
   }
 
+  function tiktokRequest(method, path, body) {
+    return fetch(path, {
+      method: method,
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.status === 401) { show("login"); throw new Error("unauthorized"); }
+        if (!res.ok) throw new Error(data.error || "request failed");
+        return data;
+      });
+    });
+  }
+
+  function showTikTokError(message) {
+    var el = document.getElementById("tiktok-error");
+    el.textContent = message || "";
+    el.hidden = !message;
+  }
+
+  function refreshSocial() {
+    loadSocial().catch(function () {});
+    loadTikTok().catch(function () {});
+  }
+
+  function renderTikTok(sources) {
+    var wrap = document.getElementById("tiktok-sources");
+    wrap.replaceChildren();
+    document.getElementById("tiktok-empty").hidden = sources.length > 0;
+    document.getElementById("tiktok-load-error").hidden = true;
+    sources.forEach(function (item) {
+      var row = document.createElement("div");
+      row.className = "social-post tiktok-source";
+
+      var link = document.createElement("a");
+      link.href = item.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = item.url;
+      row.append(link);
+
+      var meta = document.createElement("p");
+      meta.className = "social-meta";
+      meta.textContent = (item.published_at ? "Published " + formatDate(item.published_at, true) : "No publish date yet")
+        + (item.last_synced_at ? " · Synced " + formatDate(item.last_synced_at, true) : " · Not synced");
+      row.append(meta);
+
+      if (item.last_error) {
+        var errorText = document.createElement("p");
+        errorText.className = "tiktok-error-text";
+        errorText.setAttribute("role", "alert");
+        errorText.textContent = "Sync error: " + item.last_error;
+        row.append(errorText);
+      }
+
+      var actions = document.createElement("div");
+      actions.className = "social-actions";
+
+      var field = document.createElement("div");
+      field.className = "field";
+      var label = document.createElement("label");
+      var inputId = "tt-date-" + String(item.id).replace(/[^A-Za-z0-9_-]/g, "-");
+      label.htmlFor = inputId;
+      label.textContent = "Publish date";
+      var input = document.createElement("input");
+      input.id = inputId;
+      input.type = "datetime-local";
+      input.value = item.published_at ? String(item.published_at).slice(0, 16) : "";
+      field.append(label, input);
+
+      var saveBtn = document.createElement("button");
+      saveBtn.type = "button"; saveBtn.className = "btn-outline"; saveBtn.textContent = "Save date";
+      saveBtn.addEventListener("click", function () {
+        if (!input.value) { showTikTokError("Choose a publish date first."); return; }
+        tiktokRequest("POST", "/admin/api/social/tiktok/" + encodeURIComponent(item.id), { published_at: input.value + ":00.000Z" })
+          .then(function () { showTikTokError(""); setStatus("TikTok publish date saved."); refreshSocial(); })
+          .catch(function (err) { if (err.message !== "unauthorized") showTikTokError(err.message); });
+      });
+
+      var syncBtn = document.createElement("button");
+      syncBtn.type = "button"; syncBtn.className = "btn-outline"; syncBtn.textContent = "Sync now";
+      syncBtn.addEventListener("click", function () {
+        tiktokRequest("POST", "/admin/api/social/tiktok/" + encodeURIComponent(item.id) + "/sync", {})
+          .then(function () { showTikTokError(""); setStatus("TikTok post synced."); refreshSocial(); })
+          .catch(function (err) {
+            if (err.message === "unauthorized") return;
+            showTikTokError(err.message);
+            loadTikTok().catch(function () {});
+          });
+      });
+
+      var removeBtn = document.createElement("button");
+      removeBtn.type = "button"; removeBtn.className = "btn-outline btn-danger"; removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", function () {
+        if (!confirm("Remove this TikTok URL? Its synced post will be removed too.")) return;
+        tiktokRequest("DELETE", "/admin/api/social/tiktok/" + encodeURIComponent(item.id), {})
+          .then(function () { showTikTokError(""); setStatus("TikTok post removed."); refreshSocial(); })
+          .catch(function (err) { if (err.message !== "unauthorized") showTikTokError(err.message); });
+      });
+
+      actions.append(field, saveBtn, syncBtn, removeBtn);
+      row.append(actions);
+      wrap.append(row);
+    });
+  }
+
+  function loadTikTok() {
+    return api("/admin/api/social/tiktok").then(function (data) {
+      renderTikTok(data.sources || []);
+    }).catch(function (err) {
+      if (err && err.message === "unauthorized") throw err;
+      document.getElementById("tiktok-load-error").hidden = false;
+    });
+  }
+
   function loadInbox() {
     var requested = filter;
     var requestedPage = page;
@@ -1036,6 +1182,7 @@
         page = data.page;
         renderList(data.briefs, data);
         loadSocial().catch(function () {});
+        loadTikTok().catch(function () {});
         setStatus("");
         show("inbox");
       })
@@ -1193,6 +1340,37 @@
 
   document.getElementById("delete").addEventListener("click", function () {
     deleteBrief().catch(function () { setStatus("Could not delete this brief. Try again.", true); });
+  });
+
+  document.getElementById("tiktok-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    showTikTokError("");
+    var urlInput = document.getElementById("tiktok-url");
+    var dateInput = document.getElementById("tiktok-published");
+    var body = { url: urlInput.value.trim() };
+    if (dateInput.value) body.published_at = dateInput.value + ":00.000Z";
+    tiktokRequest("POST", "/admin/api/social/tiktok", body)
+      .then(function () {
+        urlInput.value = "";
+        dateInput.value = "";
+        setStatus("TikTok post added and synced.");
+        refreshSocial();
+      })
+      .catch(function (err) {
+        if (err.message === "unauthorized") return;
+        showTikTokError(err.message);
+        loadTikTok().catch(function () {});
+      });
+  });
+
+  document.getElementById("tiktok-sync-all").addEventListener("click", function () {
+    tiktokRequest("POST", "/admin/api/social/tiktok/sync", {})
+      .then(function (data) {
+        showTikTokError("");
+        setStatus("TikTok sync finished: " + data.synced + " synced, " + data.failed + " failed.", data.failed > 0);
+        refreshSocial();
+      })
+      .catch(function (err) { if (err.message !== "unauthorized") showTikTokError(err.message); });
   });
 
   window.addEventListener("popstate", function () {
