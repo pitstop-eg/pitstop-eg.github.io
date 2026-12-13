@@ -751,8 +751,13 @@ async function withFetch(handler, fn) {
   try { return await fn(calls); } finally { globalThis.fetch = original; }
 }
 
-function tiktokFetch({ oembedStatus = 200, oembedBody, thumbStatus = 200, thumbBody = "jpeg-bytes" } = {}) {
+function tiktokFetch({ oembedStatus = 200, oembedBody, thumbStatus = 200, thumbBody = "jpeg-bytes", microStatus = 200, microBody } = {}) {
   return (url) => {
+    if (url.startsWith("https://api.microlink.io?")) {
+      return microStatus === 200
+        ? new Response(JSON.stringify(microBody ?? { status: "success", data: {} }), { status: 200, headers: { "Content-Type": "application/json" } })
+        : new Response("microlink down", { status: microStatus });
+    }
     if (url.startsWith("https://www.tiktok.com/oembed")) {
       return oembedStatus === 200
         ? new Response(JSON.stringify(oembedBody), { status: 200, headers: { "Content-Type": "application/json" } })
@@ -974,6 +979,50 @@ test("minimal oEmbed response (no title/thumbnail_url) still syncs a photo post 
   assert.equal(posts[0].has_media, 0);
   assert.equal(posts[0].thumbnail_key, null);
   assert.equal(sources[0].last_error, null);
+});
+
+test("Microlink fallback fills caption and thumbnail when oEmbed omits them", async () => {
+  const posts = []; const sources = [];
+  const db = fakeSocialDb(posts, [], sources);
+  const media = fakeR2();
+  const e = socialEnv(db, media);
+  const cookie = makeCookie();
+  const microBody = { status: "success", data: { title: "Scout (@scout2015) on TikTok", description: "Real caption #fyp", image: { url: "https://cdn.example/micro.jpg", type: "jpg" } } };
+  await withFetch(tiktokFetch({ oembedBody: { version: "1.0", type: "video", embed_product_id: TT_VIDEO_ID, embed_type: "video" }, microBody }), async (calls) => {
+    const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_VIDEO_URL }), e);
+    assert.equal(res.status, 201);
+    assert.ok(calls.some((u) => u.startsWith("https://api.microlink.io?") && decodeURIComponent(u).includes(TT_VIDEO_URL)), calls.join(" | "));
+  });
+  assert.equal(posts[0].caption, "Real caption #fyp");
+  assert.equal(posts[0].has_media, 1);
+  assert.equal(posts[0].thumbnail_key, `tiktok-${TT_VIDEO_ID}.jpg`);
+  assert.equal(new TextDecoder().decode(media.map.get(posts[0].thumbnail_key).body), "jpeg-bytes");
+  assert.equal(sources[0].last_error, null);
+});
+
+test("Microlink boilerplate photo descriptions are not used as captions, and Microlink failure never fails the sync", async () => {
+  const posts = []; const sources = [];
+  const db = fakeSocialDb(posts, [], sources);
+  const e = socialEnv(db, fakeR2());
+  const cookie = makeCookie();
+  const microBody = { status: "success", data: { description: "34 likes, 5 comments. Check out PitStop's post.", image: { url: "https://cdn.example/photo.jpg" } } };
+  await withFetch(tiktokFetch({ oembedBody: { version: "1.0", type: "video", embed_product_id: TT_PHOTO_ID, embed_type: "video" }, microBody }), async () => {
+    const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_PHOTO_URL }), e);
+    assert.equal(res.status, 201);
+  });
+  assert.equal(posts[0].caption, "", "boilerplate like-count description discarded");
+  assert.equal(posts[0].media_type, "photo");
+  assert.equal(posts[0].has_media, 1, "first photo image from Microlink persisted");
+
+  const posts2 = []; const sources2 = [];
+  const e2 = socialEnv(fakeSocialDb(posts2, [], sources2), fakeR2());
+  await withFetch(tiktokFetch({ oembedBody: { version: "1.0", type: "video", embed_product_id: TT_VIDEO_ID, embed_type: "video" }, microStatus: 500 }), async () => {
+    const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_VIDEO_URL }), e2);
+    assert.equal(res.status, 201);
+  });
+  assert.equal(posts2[0].caption, "");
+  assert.equal(posts2[0].has_media, 0);
+  assert.equal(sources2[0].last_error, null);
 });
 
 test("production upsert SQL preserves editorial flags when executed against real SQLite", async (t) => {

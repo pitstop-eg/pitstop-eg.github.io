@@ -325,6 +325,30 @@ async function fetchTikTokOembed(url) {
   return data;
 }
 
+// TikTok oEmbed no longer returns title/thumbnail_url (its own docs example is minimal),
+// so missing fields fall back to Microlink's link-preview metadata for the post URL:
+// description is the real caption for video posts, image.url is the poster / first
+// photo image. Photo boilerplate ("34 likes, 5 comments. Check out …") carries no
+// caption and is discarded. Any failure here must never fail the sync.
+async function fetchMicrolinkMetadata(url) {
+  try {
+    const res = await fetch(`https://api.microlink.io?url=${encodeURIComponent(url)}`, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return {};
+    const body = await res.json().catch(() => null);
+    const data = body?.data;
+    if (!data || typeof data !== "object") return {};
+    const description = typeof data.description === "string" ? data.description.trim() : "";
+    const isBoilerplate = /^\s*[\d,.]+\s+likes?,\s*[\d,.]+\s+comments?\./i.test(description);
+    const imageUrl = typeof data.image?.url === "string" && /^https?:\/\//i.test(data.image.url) ? data.image.url : null;
+    return { caption: description && !isBoilerplate ? description : null, thumbnailUrl: imageUrl };
+  } catch {
+    return {};
+  }
+}
+
 async function recordTikTokSyncState(env, error, now) {
   try {
     await env.DB.prepare(SOCIAL_SYNC_STATE_UPSERT_SQL).bind("tiktok", now, error ? null : now, error).run();
@@ -388,11 +412,18 @@ async function syncTikTokSource(env, source) {
   const existing = await env.DB.prepare(
     `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE platform = ? AND external_id = ?`,
   ).bind("tiktok", externalId).first();
-  const thumb = await persistTikTokThumbnail(env, externalId, oembed.thumbnail_url, existing);
+  let caption = typeof oembed.title === "string" ? oembed.title : "";
+  let thumbnailUrl = typeof oembed.thumbnail_url === "string" ? oembed.thumbnail_url : null;
+  if (!caption || !thumbnailUrl) {
+    const meta = await fetchMicrolinkMetadata(parsed.url);
+    if (!caption) caption = meta.caption || "";
+    if (!thumbnailUrl) thumbnailUrl = meta.thumbnailUrl || null;
+  }
+  const thumb = await persistTikTokThumbnail(env, externalId, thumbnailUrl, existing);
   const postId = `tiktok-${externalId}`;
   await env.DB.prepare(SOCIAL_POST_UPSERT_SQL).bind(
     postId, "tiktok", externalId, parsed.url, tiktokMediaType(parsed, oembed),
-    typeof oembed.title === "string" ? oembed.title.slice(0, 5000) : "",
+    caption.slice(0, 5000),
     publishedAt, thumb.thumbnail_key, thumb.has_media, "oembed", now, existing?.created_at || now,
   ).run();
   await env.DB.prepare("UPDATE tiktok_sources SET published_at = ?, last_synced_at = ?, last_error = NULL WHERE id = ?")
