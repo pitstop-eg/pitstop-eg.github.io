@@ -228,6 +228,7 @@ test("social handles are copy buttons with a touch-visible copy icon", () => {
   }
   const css = read("style.css");
   assert.match(css, /@media \(hover: none\)/, "copy icon must stay visible on touch devices");
+  assert.match(css, /\.social-handle \{[^}]*white-space: nowrap/, "handle must not wrap mid-text on mobile");
 });
 
 test("PagesCMS schema exposes social handles and social page copy", () => {
