@@ -46,7 +46,7 @@ npx wrangler r2 bucket create pitstop-social-media   # binding MEDIA in wrangler
 npx wrangler d1 migrations apply pitstop-briefs --remote   # applies 0002_create_social.sql
 ```
 
-Migration `0002_create_social.sql` adds `social_posts` (unique on `platform, external_id`), `tiktok_sources`, and `social_sync_state` alongside `briefs`. Platform sync itself (Meta Graph API, TikTok oEmbed, cron) is added by later tickets and upserts into these tables without overwriting editorial flags.
+Migration `0002_create_social.sql` adds `social_posts` (unique on `platform, external_id`), `tiktok_sources`, and `social_sync_state` alongside `briefs`. TikTok oEmbed sync is implemented as described above; Meta Graph API sync and the 6-hour cron follow in a later ticket and upsert into these tables without overwriting editorial flags (the cron will reuse `syncAllTikTokSources`; Microlink is only called when a post's caption/thumbnail is missing everywhere, bounding fallback calls).
 
 ## First deploy
 
