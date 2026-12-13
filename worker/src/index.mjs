@@ -328,8 +328,11 @@ async function fetchTikTokOembed(url) {
 // TikTok oEmbed no longer returns title/thumbnail_url (its own docs example is minimal),
 // so missing fields fall back to Microlink's link-preview metadata for the post URL:
 // description is the real caption for video posts, image.url is the poster / first
-// photo image. Photo boilerplate ("34 likes, 5 comments. Check out …") carries no
-// caption and is discarded. Any failure here must never fail the sync.
+// photo image. Photo posts with no caption text get Microlink boilerplate instead
+// ("34 likes, 5 comments. Check out …"): it is flagged here and used by the caller
+// only as a last-resort caption, so caption-less posts don't render empty (the
+// like/comment counts freeze at sync time). Any failure must never fail the sync.
+const TIKTOK_BOILERPLATE_RE = /^\s*[\d,.]+\s+likes?,\s*[\d,.]+\s+comments?\./i;
 async function fetchMicrolinkMetadata(url) {
   try {
     const res = await fetch(`https://api.microlink.io?url=${encodeURIComponent(url)}`, {
@@ -341,9 +344,8 @@ async function fetchMicrolinkMetadata(url) {
     const data = body?.data;
     if (!data || typeof data !== "object") return {};
     const description = typeof data.description === "string" ? data.description.trim() : "";
-    const isBoilerplate = /^\s*[\d,.]+\s+likes?,\s*[\d,.]+\s+comments?\./i.test(description);
     const imageUrl = typeof data.image?.url === "string" && /^https?:\/\//i.test(data.image.url) ? data.image.url : null;
-    return { caption: description && !isBoilerplate ? description : null, thumbnailUrl: imageUrl };
+    return { caption: description || null, boilerplate: TIKTOK_BOILERPLATE_RE.test(description), thumbnailUrl: imageUrl };
   } catch {
     return {};
   }
@@ -415,13 +417,17 @@ async function syncTikTokSource(env, source) {
   let caption = typeof oembed.title === "string" ? oembed.title : "";
   let thumbnailUrl = typeof oembed.thumbnail_url === "string" ? oembed.thumbnail_url : null;
   // Only pay for Microlink when a field is missing everywhere; never blank a stored caption.
-  const needsMeta = (!caption && !existing?.caption) || (!thumbnailUrl && !existing?.thumbnail_key);
+  // A stored boilerplate caption counts as missing, so a real caption can replace it later;
+  // boilerplate itself is only used when no real caption exists anywhere.
+  const storedCaption = existing?.caption || "";
+  const storedIsBoilerplate = TIKTOK_BOILERPLATE_RE.test(storedCaption);
+  const needsMeta = (!caption && (!storedCaption || storedIsBoilerplate)) || (!thumbnailUrl && !existing?.thumbnail_key);
   if (needsMeta) {
     const meta = await fetchMicrolinkMetadata(parsed.url);
-    if (!caption) caption = meta.caption || "";
+    if (!caption && meta.caption && (!meta.boilerplate || !storedCaption || storedIsBoilerplate)) caption = meta.caption;
     if (!thumbnailUrl) thumbnailUrl = meta.thumbnailUrl || null;
   }
-  if (!caption) caption = existing?.caption || "";
+  if (!caption) caption = storedCaption;
   const thumb = await persistTikTokThumbnail(env, externalId, thumbnailUrl, existing);
   const postId = `tiktok-${externalId}`;
   await env.DB.prepare(SOCIAL_POST_UPSERT_SQL).bind(

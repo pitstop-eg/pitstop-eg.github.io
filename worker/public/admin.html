@@ -95,6 +95,10 @@
     margin-inline-start: auto;
   }
 
+  /* Mobile menu toggle (same pattern as the landing page header). */
+  .menu-toggle { display: none; }
+  .menu-toggle .icon-close { display: none; }
+
   .site-header .btn { flex: none; }
 
   .site-header a:focus-visible,
@@ -649,8 +653,8 @@
   }
 
   /* Social curation: ruled rows in exact public-feed order (Operate mode — scan first). */
-  .social-section { margin-top: 3rem; border-top: 3px solid var(--red); padding-top: 1.5rem; }
-  .social-section h2 { font-size: 1.6rem; margin-bottom: .25rem; }
+  .social-section { margin-top: 0; }
+  .social-page-title { font-size: clamp(2rem, 4vw, 2.6rem); font-weight: 700; line-height: 1.25; margin-bottom: .25rem; }
   .social-intro { color: var(--track); max-width: 62ch; margin-bottom: 1rem; }
   .social-section .label { display: block; margin-bottom: .5rem; }
   .social-list { list-style: none; padding: 0; border-top: 1px solid rgba(10, 15, 21, .18); }
@@ -666,6 +670,7 @@
   .social-grip {
     display: grid; place-items: center; min-width: 2rem; min-height: 2.75rem;
     padding: .35rem; background: none; border: 0; color: var(--track); cursor: grab;
+    touch-action: none;
   }
   .social-grip:active { cursor: grabbing; }
   .social-grip:focus-visible, .social-move:focus-visible { outline: 3px solid var(--red-deep); outline-offset: 2px; }
@@ -685,6 +690,7 @@
   .social-platform { font-weight: 800; text-transform: capitalize; color: var(--asphalt); }
   .badge { font-weight: 700; color: var(--red-deep); }
   .social-controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .btn-icon { display: none; }
   .social-controls .btn-outline { padding: .4rem .9rem; min-width: 4.6rem; }
   .social-controls .btn-outline[aria-pressed="true"] { background: var(--asphalt); border-color: var(--asphalt); color: var(--paper); }
   .social-controls .social-toggle-hide[aria-pressed="true"] { background: transparent; border-color: var(--red-deep); color: var(--red-deep); }
@@ -743,8 +749,15 @@
   .tiktok-error-text { color: var(--red-deep); font-weight: 600; overflow-wrap: anywhere; }
 
   @media (max-width: 42rem) {
+    /* Phone distill: icon-only row actions in one row; reordering is by dragging the grip (touch works). */
     .social-post { grid-template-columns: 2rem 3.5rem minmax(0, 1fr); align-items: start; }
-    .social-controls { grid-column: 1 / -1; padding-inline-start: 3.25rem; }
+    .social-move { display: none; }
+    .social-controls { grid-column: 1 / -1; padding-inline-start: 0; flex-wrap: nowrap; gap: .4rem; }
+    .tiktok-actions { flex-wrap: nowrap; gap: .4rem; }
+    .btn-icon { display: block; }
+    .social-controls .btn-outline span, .tiktok-actions .btn-outline span { display: none; }
+    .social-controls .btn-outline, .tiktok-actions .btn-outline { min-width: 44px; padding: .4rem .6rem; justify-content: center; }
+    .social-move { min-width: 44px; min-height: 44px; }
     /* TikTok add form stacks full-width; every control stays a 44px touch target. */
     .tiktok-form .field { flex: 1 1 100%; }
     .tiktok-form:not(.tiktok-dialog-form) .btn { flex: 1 1 100%; min-height: 44px; }
@@ -754,7 +767,7 @@
     .tiktok-source-edit .field { flex: 1 1 12rem; }
     .tiktok-row-head { align-items: stretch; }
     .tiktok-actions { flex: 1 1 100%; }
-    .tiktok-actions .btn-outline { flex: 1 1 auto; }
+    .tiktok-actions .btn-outline { flex: 0 0 auto; }
   }
 
   /* =====================
@@ -762,6 +775,17 @@
   ===================== */
   @media (max-width: 47.99rem) {
     .site-header .wrap { gap: .5rem 1.25rem; }
+    .menu-toggle {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 44px; height: 44px; background: transparent; color: var(--paper);
+      border: 0; padding: 0; cursor: pointer;
+    }
+    .site-header .site-nav, .site-header .btn { display: none; }
+    .site-header.menu-open .site-nav { display: flex; flex-direction: column; align-items: stretch; gap: .25rem; flex: 1 1 100%; order: 4; padding-top: .75rem; }
+    .site-header.menu-open .site-nav a { display: flex; align-items: center; min-height: 44px; padding: .5rem 0; }
+    .site-header.menu-open .btn { display: inline-flex; justify-content: center; flex: 1 1 100%; order: 5; min-height: 44px; padding: .75rem 1.4rem; }
+    .site-header.menu-open .menu-toggle .icon-menu { display: none; }
+    .site-header.menu-open .menu-toggle .icon-close { display: block; }
     .inbox-band { padding: 2.25rem 0 3.5rem; }
     .inbox-head { flex-direction: column; align-items: flex-start; gap: .25rem; }
     .detail-band { padding: 1.75rem 0 2.25rem; }
@@ -778,7 +802,6 @@
     .actions .btn,
     .actions .btn-outline,
     .site-nav a,
-    .site-header .btn,
     .social-controls .btn-outline,
     .social-move,
     .tiktok-actions .btn-outline {
@@ -819,12 +842,15 @@
     <a class="brand" href="/admin">
       <img src="/assets/logo-white.png" alt="PitStop" width="78" height="28">
     </a>
-    <nav class="site-nav" aria-label="Dashboard navigation">
+    <nav class="site-nav" id="site-nav" aria-label="Dashboard navigation">
+      <a href="/admin" id="nav-inbox">Brief Inbox</a>
+      <a href="?view=social" id="nav-social">Social Posts</a>
       <a href="https://pitstop-eg.github.io/" target="_blank" rel="noopener noreferrer">PitStop site</a>
     </nav>
     <div class="header-end">
-      <button id="logout" class="btn" type="button" hidden>Log out</button>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><svg class="icon-menu" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="icon-close" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
+    <button id="logout" class="btn" type="button" hidden>Log out</button>
   </div>
 </header>
 
@@ -868,11 +894,15 @@
         <p id="page-label" class="label" aria-live="polite"></p>
         <button id="next-page" class="btn-outline" type="button" disabled>Next</button>
       </nav>
+    </div>
+  </section>
 
+  <section id="social-view" class="inbox-band" hidden>
+    <div class="wrap">
       <section id="social-section" class="social-section" aria-label="Social post curation">
         <div class="social-head">
           <div>
-            <h2>Social Posts</h2>
+            <h1 class="social-page-title">Social Posts</h1>
             <p id="social-count" class="label" aria-live="polite"></p>
           </div>
           <div class="social-head-actions">
@@ -887,7 +917,7 @@
 
         <div id="tiktok-orphans" class="tiktok-panel" hidden>
           <h3>TikTok URLs not yet synced</h3>
-          <p class="social-intro">These have no post yet, usually because the first sync failed. Sync or remove them here; once synced, they appear in the list above with their controls on the post row.</p>
+          <p class="social-intro">URLs whose first sync failed. Sync or remove them here — once synced, they join the list above.</p>
           <div id="tiktok-sources" class="tiktok-sources"></div>
           <p id="tiktok-load-error" class="note is-error" hidden>Could not load TikTok sources.</p>
         </div>
@@ -963,8 +993,12 @@
   var views = {
     login: document.getElementById("login-view"),
     inbox: document.getElementById("inbox-view"),
+    social: document.getElementById("social-view"),
     detail: document.getElementById("detail-view"),
   };
+  var navInbox = document.getElementById("nav-inbox");
+  var navSocial = document.getElementById("nav-social");
+  var menuToggle = document.getElementById("menu-toggle");
   var logoutButton = document.getElementById("logout");
   var loginError = document.getElementById("login-error");
   var statusLine = document.getElementById("status");
@@ -984,6 +1018,61 @@
   function show(name) {
     Object.keys(views).forEach(function (key) { views[key].hidden = key !== name; });
     logoutButton.hidden = name === "login";
+    if (menuToggle) menuToggle.hidden = name === "login";
+    if (navSocial) {
+      if (name === "social") navSocial.setAttribute("aria-current", "page");
+      else navSocial.removeAttribute("aria-current");
+    }
+    if (navInbox) {
+      if (name === "inbox" || name === "detail") navInbox.setAttribute("aria-current", "page");
+      else navInbox.removeAttribute("aria-current");
+    }
+  }
+
+  function isSocialView() {
+    return new URLSearchParams(location.search).get("view") === "social";
+  }
+
+  function showSocialPage() {
+    setStatus("");
+    show("social");
+    loadSocial().catch(function () {});
+    loadTikTok().catch(function () {});
+  }
+
+  if (navSocial) navSocial.addEventListener("click", function (event) {
+    event.preventDefault();
+    history.pushState(null, "", "?view=social");
+    showSocialPage();
+  });
+  if (navInbox) navInbox.addEventListener("click", function (event) {
+    event.preventDefault();
+    history.replaceState(null, "", location.pathname);
+    loadOrReport();
+  });
+
+  // Mobile menu, same behaviour as the landing page (assets/js/menu.js).
+  if (menuToggle) {
+    var siteHeader = menuToggle.closest(".site-header");
+    function closeMenu() {
+      siteHeader.classList.remove("menu-open");
+      menuToggle.setAttribute("aria-expanded", "false");
+      menuToggle.setAttribute("aria-label", "Open menu");
+    }
+    menuToggle.addEventListener("click", function () {
+      var open = siteHeader.classList.toggle("menu-open");
+      menuToggle.setAttribute("aria-expanded", String(open));
+      menuToggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    });
+    siteHeader.addEventListener("click", function (event) {
+      if (event.target.closest("a")) closeMenu();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && siteHeader.classList.contains("menu-open")) {
+        closeMenu();
+        menuToggle.focus();
+      }
+    });
   }
 
   function formatDate(value, compact) {
@@ -1096,6 +1185,16 @@
   // pinned post can never be dropped into the feed band (or vice versa).
   var PLATFORM_SHORT = { facebook: "FB", instagram: "IG", tiktok: "TT" };
   var GRIP_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></g></svg>';
+  // Phone-only button icons (CSS swaps the text span out below 42rem; aria-labels stay).
+  function btnIcon(paths) {
+    return '<svg class="btn-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths + "</svg>";
+  }
+  var ICON_PIN = btnIcon('<path d="M7 3h10v4l2 4H5l2-4z"/><path d="M12 11v8"/>');
+  var ICON_EYE = btnIcon('<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>');
+  var ICON_EYE_OFF = btnIcon('<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>');
+  var ICON_CALENDAR = btnIcon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>');
+  var ICON_SYNC = btnIcon('<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>');
+  var ICON_TRASH = btnIcon('<path d="M4 7h16M9 7V4h6v3M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M10 11v6M14 11v6"/>');
   var CHEVRON_UP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true" focusable="false"><path d="M5 15l7-7 7 7"/></svg>';
   var CHEVRON_DOWN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true" focusable="false"><path d="M5 9l7 7 7-7"/></svg>';
   var draggedRow = null;
@@ -1167,6 +1266,8 @@
   function sourceFailure(err) {
     if (err.message !== "unauthorized") setStatus(err.message, true);
   }
+  // Returns [actionsRow, detailsWrap]: actions join the post row's button row,
+  // details (synced/error line + date editor) span the full row underneath.
   function buildSourceControls(source, showPublished) {
     var wrap = document.createElement("div");
     wrap.className = "social-source-controls";
@@ -1198,17 +1299,25 @@
     edit.append(field, saveBtn);
 
     var editBtn = document.createElement("button");
-    editBtn.type = "button"; editBtn.className = "btn-outline"; editBtn.textContent = "Edit date";
+    editBtn.type = "button"; editBtn.className = "btn-outline";
+    editBtn.innerHTML = ICON_CALENDAR + "<span>Edit date</span>";
+    editBtn.title = "Edit date";
+    editBtn.setAttribute("aria-label", "Edit date");
     editBtn.setAttribute("aria-expanded", "false");
     editBtn.setAttribute("aria-controls", edit.id);
     editBtn.addEventListener("click", function () {
       edit.hidden = !edit.hidden;
       editBtn.setAttribute("aria-expanded", String(!edit.hidden));
-      editBtn.textContent = edit.hidden ? "Edit date" : "Close";
+      editBtn.querySelector("span").textContent = edit.hidden ? "Edit date" : "Close";
+      editBtn.title = edit.hidden ? "Edit date" : "Close";
+      editBtn.setAttribute("aria-label", edit.hidden ? "Edit date" : "Close");
     });
 
     var syncBtn = document.createElement("button");
-    syncBtn.type = "button"; syncBtn.className = "btn-outline"; syncBtn.textContent = "Sync now";
+    syncBtn.type = "button"; syncBtn.className = "btn-outline";
+    syncBtn.innerHTML = ICON_SYNC + "<span>Sync now</span>";
+    syncBtn.title = "Sync now";
+    syncBtn.setAttribute("aria-label", "Sync now");
     syncBtn.addEventListener("click", function () {
       send("POST", "/admin/api/social/tiktok/" + encodeURIComponent(source.id) + "/sync", {})
         .then(tiktokSuccess("TikTok post synced."))
@@ -1219,7 +1328,10 @@
     });
 
     var removeBtn = document.createElement("button");
-    removeBtn.type = "button"; removeBtn.className = "btn-outline btn-danger"; removeBtn.textContent = "Remove";
+    removeBtn.type = "button"; removeBtn.className = "btn-outline btn-danger";
+    removeBtn.innerHTML = ICON_TRASH + "<span>Remove</span>";
+    removeBtn.title = "Remove";
+    removeBtn.setAttribute("aria-label", "Remove");
     removeBtn.addEventListener("click", function () {
       if (!confirm("Remove this TikTok URL? Its synced post will be removed too.")) return;
       send("DELETE", "/admin/api/social/tiktok/" + encodeURIComponent(source.id), {})
@@ -1238,7 +1350,7 @@
       : "")
       + (source.last_synced_at ? "Synced " + formatDate(source.last_synced_at, true) : "Not synced");
 
-    wrap.append(actions, meta);
+    wrap.append(meta);
     if (source.last_error) {
       var errorText = document.createElement("p");
       errorText.className = "tiktok-error-text";
@@ -1247,7 +1359,7 @@
       wrap.append(errorText);
     }
     wrap.append(edit);
-    return wrap;
+    return [actions, wrap];
   }
 
   function renderSocial(posts) {
@@ -1255,28 +1367,6 @@
     list.replaceChildren();
     document.getElementById("social-empty").hidden = posts.length > 0;
     document.getElementById("social-error").hidden = true;
-
-    if (!list.dataset.dragBound) {
-      list.dataset.dragBound = "1";
-      list.addEventListener("dragover", function (event) {
-        if (!draggedRow) return;
-        var target = event.target.closest ? event.target.closest(".social-post") : null;
-        if (!target || target === draggedRow) return;
-        var rows = socialRows();
-        var from = rows.indexOf(draggedRow);
-        var to = rows.indexOf(target);
-        if (from < 0 || to < 0) return;
-        var rect = target.getBoundingClientRect();
-        var before = event.clientY < rect.top + rect.height / 2;
-        var finalIdx = (before ? to : to + 1) > from ? (before ? to : to + 1) - 1 : (before ? to : to + 1);
-        var range = bandRange(rows, from);
-        if (finalIdx < range[0] || finalIdx > range[1]) return;
-        event.preventDefault();
-        if (before) target.parentNode.insertBefore(draggedRow, target);
-        else target.parentNode.insertBefore(draggedRow, target.nextSibling);
-        updateMoveButtons();
-      });
-    }
 
     var pinnedCount = posts.filter(function (p) { return p.is_pinned; }).length;
     var hiddenCount = posts.filter(function (p) { return p.is_hidden; }).length;
@@ -1308,26 +1398,47 @@
       grip.className = "social-grip";
       grip.innerHTML = GRIP_SVG;
       grip.title = "Drag to reorder";
-      grip.setAttribute("aria-label", "Drag to reorder. Use the up and down buttons on this post to reorder with a keyboard or touch screen.");
-      grip.addEventListener("mousedown", function () { row.draggable = true; });
-      row.addEventListener("dragstart", function (event) {
+      grip.setAttribute("aria-label", "Drag to reorder. On a keyboard, use the up and down buttons on this post.");
+      // Pointer Events drag (mouse + touch + pen in one path; HTML5 drag never fires for touch).
+      // touch-action:none on the grip (CSS) keeps the browser from hijacking the gesture as a scroll.
+      grip.addEventListener("pointerdown", function (event) {
+        if (event.button !== undefined && event.button !== 0) return;
         draggedRow = row;
         orderBeforeDrag = socialOrderIds();
         row.classList.add("is-dragging");
-        if (event.dataTransfer) {
-          event.dataTransfer.effectAllowed = "move";
-          try { event.dataTransfer.setData("text/plain", item.id); } catch (e) { /* older browsers */ }
-        }
+        try { grip.setPointerCapture(event.pointerId); } catch (e) { /* older browsers */ }
+        event.preventDefault();
       });
-      row.addEventListener("dragend", function () {
-        row.draggable = false;
+      grip.addEventListener("pointermove", function (event) {
+        if (draggedRow !== row) return;
+        var el = document.elementFromPoint(event.clientX, event.clientY);
+        var target = el && el.closest ? el.closest(".social-post") : null;
+        if (!target || target === row) return;
+        var rows = socialRows();
+        var from = rows.indexOf(row);
+        var to = rows.indexOf(target);
+        if (from < 0 || to < 0) return;
+        var rect = target.getBoundingClientRect();
+        var before = event.clientY < rect.top + rect.height / 2;
+        var insertAt = before ? to : to + 1;
+        var finalIdx = insertAt > from ? insertAt - 1 : insertAt;
+        var range = bandRange(rows, from);
+        if (finalIdx < range[0] || finalIdx > range[1]) return;
+        if (before) target.parentNode.insertBefore(row, target);
+        else target.parentNode.insertBefore(row, target.nextSibling);
+        updateMoveButtons();
+      });
+      function endPointerDrag() {
+        if (draggedRow !== row) return;
         row.classList.remove("is-dragging");
         draggedRow = null;
         updateMoveButtons();
         var ids = socialOrderIds();
         if (orderBeforeDrag && ids.join("\n") !== orderBeforeDrag.join("\n")) saveSocialOrder(ids);
         orderBeforeDrag = null;
-      });
+      }
+      grip.addEventListener("pointerup", endPointerDrag);
+      grip.addEventListener("pointercancel", endPointerDrag);
 
       var thumb;
       if (item.has_media && item.thumbnail_key) {
@@ -1386,12 +1497,16 @@
 
       var pinBtn = document.createElement("button");
       pinBtn.type = "button"; pinBtn.className = "btn-outline social-toggle-pin";
-      pinBtn.textContent = item.is_pinned ? "Unpin" : "Pin";
+      pinBtn.innerHTML = ICON_PIN + "<span>" + (item.is_pinned ? "Unpin" : "Pin") + "</span>";
+      pinBtn.title = item.is_pinned ? "Unpin" : "Pin";
+      pinBtn.setAttribute("aria-label", item.is_pinned ? "Unpin" : "Pin");
       pinBtn.setAttribute("aria-pressed", String(Boolean(item.is_pinned)));
       pinBtn.addEventListener("click", function () { updateCuration(item.id, { is_pinned: !item.is_pinned }); });
       var hideBtn = document.createElement("button");
       hideBtn.type = "button"; hideBtn.className = "btn-outline social-toggle-hide";
-      hideBtn.textContent = item.is_hidden ? "Unhide" : "Hide";
+      hideBtn.innerHTML = (item.is_hidden ? ICON_EYE_OFF : ICON_EYE) + "<span>" + (item.is_hidden ? "Unhide" : "Hide") + "</span>";
+      hideBtn.title = item.is_hidden ? "Unhide" : "Hide";
+      hideBtn.setAttribute("aria-label", item.is_hidden ? "Unhide" : "Hide");
       hideBtn.setAttribute("aria-pressed", String(Boolean(item.is_hidden)));
       hideBtn.addEventListener("click", function () { updateCuration(item.id, { is_hidden: !item.is_hidden }); });
 
@@ -1399,9 +1514,14 @@
       controls.className = "social-controls";
       controls.append(upBtn, downBtn, pinBtn, hideBtn);
 
-      row.append(grip, thumb, body, controls);
       var source = postSource(item);
-      if (source) row.append(buildSourceControls(source, false));
+      if (source) {
+        var parts = buildSourceControls(source, false);
+        controls.append(parts[0]);
+        row.append(grip, thumb, body, controls, parts[1]);
+      } else {
+        row.append(grip, thumb, body, controls);
+      }
       list.append(row);
     });
     updateMoveButtons();
@@ -1411,6 +1531,7 @@
     return api("/admin/api/social/posts").then(function (data) {
       allSocialPosts = data.posts || [];
       renderSocial(allSocialPosts);
+      renderTikTokSources();
     }).catch(function (err) {
       if (err && err.message === "unauthorized") throw err;
       document.getElementById("social-error").hidden = false;
@@ -1473,9 +1594,9 @@
       link.title = item.url;
       link.textContent = item.url;
       row.append(link);
-      var controls = buildSourceControls(item, true);
-      controls.classList.remove("social-source-controls");
-      row.append(controls);
+      var parts = buildSourceControls(item, true);
+      parts[1].classList.remove("social-source-controls");
+      row.append(parts[0], parts[1]);
       wrap.append(row);
     });
   }
@@ -1501,8 +1622,6 @@
         if (requested !== filter || requestedPage !== page) return;
         page = data.page;
         renderList(data.briefs, data);
-        loadSocial().catch(function () {});
-        loadTikTok().catch(function () {});
         setStatus("");
         show("inbox");
       })
@@ -1714,6 +1833,7 @@
   window.addEventListener("popstate", function () {
     var id = currentBriefId();
     if (id) openBrief(id, false).catch(function () { loadInbox().catch(reportLoadFailure); });
+    else if (isSocialView()) showSocialPage();
     else loadInbox().catch(reportLoadFailure);
   });
 
@@ -1727,6 +1847,11 @@
       show("login");
     }
 
+    if (!id && isSocialView()) {
+      show("social");
+      loadTikTok().catch(function () {});
+      return loadSocial().then(function () { setStatus(""); }).catch(fallback);
+    }
     if (!id) return loadInbox().catch(fallback);
     return openBrief(id, false).catch(function (err) {
       if (err && err.message === "unauthorized") { setStatus(""); return; }

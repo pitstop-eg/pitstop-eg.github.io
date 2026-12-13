@@ -778,15 +778,30 @@ test("admin social reorder assigns sequential sort_order, validates ids, and lis
 
 test("admin.html exposes Social curation controls wired to /admin/api/social/posts", () => {
   const html = readFileSync(new URL("../worker/public/admin.html", import.meta.url), "utf8");
-  assert.match(html, /id="social-view"|id="social-section"/);
+  assert.match(html, /id="social-view"/);
+  assert.match(html, /id="social-section"/);
+  // Social Posts lives on its own admin page, linked from the header nav.
+  assert.match(html, /id="nav-social"[^>]*>Social Posts/);
+  assert.match(html, /id="nav-inbox"/);
+  // Mobile menu mirrors the landing page: toggle + menu-open state.
+  assert.match(html, /id="menu-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="site-nav"/);
+  assert.match(html, /\.site-header\.menu-open \.site-nav/);
+  assert.match(html, /menuToggle\.addEventListener\("click"/);
+  assert.match(html, /isSocialView\(\)/);
+  assert.match(html, /\?view=social/);
   assert.match(html, /\/admin\/api\/social\/posts/);
   assert.match(html, /Hide|Unhide/);
   assert.match(html, /Pin|Unpin/);
-  // Drag-and-drop ordering: grip-initiated HTML5 drag + arrow buttons, saving via the bulk reorder endpoint.
+  // Drag-and-drop ordering: grip-initiated Pointer Events drag (mouse + touch) + arrow buttons, saving via the bulk reorder endpoint.
   assert.match(html, /\/admin\/api\/social\/posts\/reorder/);
-  assert.match(html, /draggable\s*=\s*"true"|draggable = true|\.draggable = true/);
-  assert.match(html, /addEventListener\("dragstart"|"dragover"/);
+  assert.match(html, /addEventListener\("pointerdown"/);
+  assert.match(html, /addEventListener\("pointermove"/);
+  assert.match(html, /setPointerCapture/);
+  assert.match(html, /touch-action:\s*none/, "grip must not be hijacked as a scroll gesture on touch");
   assert.match(html, /\/api\/social\/media\//, "rows render persisted thumbnails");
+  // Phone distill: icon-only row actions (icons carry aria-labels; text spans swap out on small screens).
+  assert.match(html, /class="btn-icon"/);
+  assert.match(html, /ICON_PIN|ICON_SYNC|ICON_TRASH/);
   assert.doesNotMatch(html, /Save order/, "numeric sort_order input is replaced by drag ordering");
   assert.match(html, /\.tiktok-source-edit input:focus-visible\s*\{[^}]*3px solid var\(--red-deep\)/);
 });
@@ -1052,7 +1067,7 @@ test("Microlink fallback fills caption and thumbnail when oEmbed omits them", as
   assert.equal(sources[0].last_error, null);
 });
 
-test("Microlink boilerplate photo descriptions are not used as captions, and Microlink failure never fails the sync", async () => {
+test("Microlink boilerplate is the last-resort caption for caption-less posts, a real caption later replaces it, and Microlink failure never fails the sync", async () => {
   const posts = []; const sources = [];
   const db = fakeSocialDb(posts, [], sources);
   const e = socialEnv(db, fakeR2());
@@ -1062,9 +1077,17 @@ test("Microlink boilerplate photo descriptions are not used as captions, and Mic
     const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_PHOTO_URL }), e);
     assert.equal(res.status, 201);
   });
-  assert.equal(posts[0].caption, "", "boilerplate like-count description discarded");
+  assert.equal(posts[0].caption, "34 likes, 5 comments. Check out PitStop's post.", "boilerplate used as last-resort caption");
   assert.equal(posts[0].media_type, "photo");
   assert.equal(posts[0].has_media, 1, "first photo image from Microlink persisted");
+
+  // A real caption arriving on a later sync replaces the stored boilerplate.
+  const realBody = { status: "success", data: { description: "Real caption now", image: { url: "https://cdn.example/photo.jpg" } } };
+  await withFetch(tiktokFetch({ oembedBody: { version: "1.0", type: "video", embed_product_id: TT_PHOTO_ID, embed_type: "video" }, microBody: realBody }), async () => {
+    const res = await worker.fetch(tiktokAdmin("POST", `/admin/api/social/tiktok/${sources[0].id}/sync`, cookie, {}), e);
+    assert.equal(res.status, 200);
+  });
+  assert.equal(posts[0].caption, "Real caption now");
 
   const posts2 = []; const sources2 = [];
   const e2 = socialEnv(fakeSocialDb(posts2, [], sources2), fakeR2());
