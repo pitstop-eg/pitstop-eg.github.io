@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import worker from "../worker/src/index.mjs";
+import worker, { SOCIAL_POST_UPSERT_SQL, SOCIAL_SYNC_STATE_UPSERT_SQL } from "../worker/src/index.mjs";
 
 const ORIGIN = "https://pitstop-inbox.workers.dev";
 const ENDPOINT = `${ORIGIN}/api/briefs`;
@@ -743,8 +743,6 @@ const TT_VIDEO_ID = "7301444403323456789"; // upper 32 bits = 1700000000 = 2023-
 const TT_VIDEO_URL = `https://www.tiktok.com/@pitstop.agency/video/${TT_VIDEO_ID}`;
 const TT_PHOTO_ID = "7559142441947654321";
 const TT_PHOTO_URL = `https://www.tiktok.com/@pitstop.agency/photo/${TT_PHOTO_ID}`;
-const TT_COLUMNS = "id, url, published_at, last_synced_at, last_error, created_at";
-
 async function withFetch(handler, fn) {
   const original = globalThis.fetch;
   const calls = [];
@@ -800,7 +798,7 @@ test("adding a TikTok video URL extracts the publish date from the video ID, res
     assert.equal(p.media_type, "video");
     assert.equal(p.published_at, "2023-11-14T22:13:20.000Z");
     assert.equal(p.has_media, 1);
-    assert.match(p.thumbnail_key, new RegExp(`^tiktok-${TT_VIDEO_ID}-[0-9a-f]+\\.jpg$`));
+    assert.equal(p.thumbnail_key, `tiktok-${TT_VIDEO_ID}.jpg`);
     assert.equal(new TextDecoder().decode(media.map.get(p.thumbnail_key).body), "jpeg-bytes");
     assert.equal(media.map.get(p.thumbnail_key).httpMetadata.contentType, "image/jpeg");
     assert.equal(body.post.thumbnail_key, p.thumbnail_key);
@@ -814,8 +812,11 @@ test("TikTok photo URLs are not flagged as video, manual dates override extracti
   const db = fakeSocialDb(posts, [], sources);
   const e = socialEnv(db, fakeR2());
   const cookie = makeCookie();
-  await withFetch(tiktokFetch({ oembedBody: { type: "video", title: "Carousel", thumbnail_url: "https://cdn.example/p.jpg" } }), async () => {
+  await withFetch(tiktokFetch({ oembedBody: { type: "video", title: "Carousel", thumbnail_url: "https://cdn.example/p.jpg" } }), async (calls) => {
+    // TikTok oEmbed rejects /photo/ URLs (400) but answers the same ID under /video/.
     const manual = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_PHOTO_URL, published_at: "2026-01-02T03:04:05.000Z" }), e);
+    assert.ok(calls[0].startsWith("https://www.tiktok.com/oembed?url="), calls[0]);
+    assert.ok(decodeURIComponent(calls[0]).includes(`/video/${TT_PHOTO_ID}`), calls[0]);
     assert.equal(manual.status, 201);
     assert.equal(posts.find((p) => p.external_id === TT_PHOTO_ID).media_type, "photo");
     assert.equal(posts.find((p) => p.external_id === TT_PHOTO_ID).published_at, "2026-01-02T03:04:05.000Z");
@@ -954,6 +955,48 @@ test("thumbnail download failure with no prior thumbnail upserts the post with h
   assert.equal(posts[0].has_media, 0);
   assert.equal(posts[0].thumbnail_key, null);
   assert.equal(posts[0].caption, "No thumb");
+});
+
+test("minimal oEmbed response (no title/thumbnail_url) still syncs a photo post with fallback media", async () => {
+  const posts = []; const sources = [];
+  const db = fakeSocialDb(posts, [], sources);
+  const e = socialEnv(db, fakeR2());
+  const cookie = makeCookie();
+  // Current TikTok oEmbed returns only embed fields (see TikTok's Embed Videos docs example).
+  await withFetch(tiktokFetch({ oembedBody: { version: "1.0", type: "video", embed_product_id: TT_PHOTO_ID, embed_type: "video" } }), async () => {
+    const res = await worker.fetch(tiktokAdmin("POST", "/admin/api/social/tiktok", cookie, { url: TT_PHOTO_URL }), e);
+    assert.equal(res.status, 201);
+  });
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].media_type, "photo");
+  assert.equal(posts[0].caption, "");
+  assert.equal(posts[0].has_media, 0);
+  assert.equal(posts[0].thumbnail_key, null);
+  assert.equal(sources[0].last_error, null);
+});
+
+test("production upsert SQL preserves editorial flags when executed against real SQLite", async (t) => {
+  let DatabaseSync;
+  try { ({ DatabaseSync } = await import("node:sqlite")); }
+  catch { t.skip("node:sqlite unavailable in this Node version"); return; }
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../worker/migrations/0002_create_social.sql", import.meta.url), "utf8"));
+  const upsert = db.prepare(SOCIAL_POST_UPSERT_SQL);
+  const args = (caption) => [`tiktok-${TT_VIDEO_ID}`, "tiktok", TT_VIDEO_ID, TT_VIDEO_URL, "video", caption, "2023-11-14T22:13:20.000Z", "tiktok-x.jpg", 1, "oembed", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"];
+  upsert.run(...args("First caption"));
+  db.prepare("UPDATE social_posts SET is_hidden = 1, is_pinned = 1, sort_order = 3 WHERE id = ?").run(`tiktok-${TT_VIDEO_ID}`);
+  upsert.run(...args("Second caption"));
+  const row = db.prepare("SELECT caption, created_at, is_hidden, is_pinned, sort_order FROM social_posts WHERE id = ?").get(`tiktok-${TT_VIDEO_ID}`);
+  assert.equal(row.caption, "Second caption");
+  assert.deepEqual([row.is_hidden, row.is_pinned, row.sort_order], [1, 1, 3]);
+
+  const syncUpsert = db.prepare(SOCIAL_SYNC_STATE_UPSERT_SQL);
+  syncUpsert.run("tiktok", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z", null);
+  syncUpsert.run("tiktok", "2026-01-02T00:00:00.000Z", null, "boom");
+  const syncRow = db.prepare("SELECT last_success_at, last_error FROM social_sync_state WHERE platform = 'tiktok'").get();
+  assert.equal(syncRow.last_success_at, "2026-01-01T00:00:00.000Z");
+  assert.equal(syncRow.last_error, "boom");
+  db.close();
 });
 
 test("admin.html exposes TikTok curation wired to /admin/api/social/tiktok", () => {

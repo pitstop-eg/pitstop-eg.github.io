@@ -49,6 +49,9 @@ function cookieAttrs(secure) {
 const SOCIAL_COLUMNS = "id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, is_hidden, is_pinned, sort_order, source, raw_updated_at, created_at";
 const SOCIAL_PLATFORMS = ["facebook", "instagram", "tiktok"];
 const TIKTOK_SOURCE_COLUMNS = "id, url, published_at, last_synced_at, last_error, created_at";
+// Upserts deliberately omit editorial flags (is_hidden, is_pinned, sort_order) so re-syncs preserve them.
+export const SOCIAL_POST_UPSERT_SQL = "INSERT INTO social_posts (id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, source, raw_updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(platform, external_id) DO UPDATE SET permalink = excluded.permalink, media_type = excluded.media_type, caption = excluded.caption, published_at = excluded.published_at, thumbnail_key = excluded.thumbnail_key, has_media = excluded.has_media, source = excluded.source, raw_updated_at = excluded.raw_updated_at";
+export const SOCIAL_SYNC_STATE_UPSERT_SQL = "INSERT INTO social_sync_state (platform, last_attempt_at, last_success_at, last_error) VALUES (?, ?, ?, ?) ON CONFLICT(platform) DO UPDATE SET last_attempt_at = excluded.last_attempt_at, last_success_at = COALESCE(excluded.last_success_at, social_sync_state.last_success_at), last_error = excluded.last_error";
 const BRIEF_COLUMNS = "id, name, phone, brand, budget, email, lanes, message, page, created_at, is_read";
 const DEFAULT_PAGE_SIZE = 8;
 const FILTER_WHERE = { unread: " WHERE is_read = 0", read: " WHERE is_read = 1" };
@@ -294,13 +297,13 @@ function parseTikTokUrl(value) {
   const match = pathname.match(/\/(video|photo)\/(\d{10,})/);
   const lastSegment = pathname.split("/").pop() || "";
   const externalId = match ? match[2] : (/^\d{15,}$/.test(lastSegment) ? lastSegment : null);
-  return { url: `https://${host}${pathname}`, externalId, kind: match ? match[1] : null };
+  // Query string (e.g. ?image_index=5 on photo carousels) is dropped: the post URL is canonical.
+  return { url: `https://${host}${pathname}`, externalId, mediaKind: match ? match[1] : null };
 }
 
 function tiktokMediaType(parsed, oembed) {
-  if (parsed.kind === "photo" || oembed.type === "photo") return "photo";
-  if (oembed.type === "video" || parsed.kind === "video") return "video";
-  return "image";
+  if (parsed.mediaKind === "photo" || oembed.type === "photo") return "photo";
+  return "video";
 }
 
 function resolveTikTokExternalId(parsed, oembed) {
@@ -325,9 +328,7 @@ async function fetchTikTokOembed(url) {
 
 async function recordTikTokSyncState(env, error, now) {
   try {
-    await env.DB.prepare(
-      "INSERT INTO social_sync_state (platform, last_attempt_at, last_success_at, last_error) VALUES (?, ?, ?, ?) ON CONFLICT(platform) DO UPDATE SET last_attempt_at = excluded.last_attempt_at, last_success_at = COALESCE(excluded.last_success_at, social_sync_state.last_success_at), last_error = excluded.last_error",
-    ).bind("tiktok", now, error ? null : now, error).run();
+    await env.DB.prepare(SOCIAL_SYNC_STATE_UPSERT_SQL).bind("tiktok", now, error ? null : now, error).run();
   } catch { /* sync state is optional metadata */ }
 }
 
@@ -352,9 +353,10 @@ async function persistTikTokThumbnail(env, externalId, thumbnailUrl, existing) {
     if (!bytes.byteLength) throw new Error("Thumbnail was empty");
     let contentType = (res.headers.get("content-type") || "image/jpeg").split(";")[0].trim().toLowerCase();
     if (!contentType.startsWith("image/")) contentType = "image/jpeg";
-    const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : contentType === "image/gif" ? "gif" : "jpg";
+    const ext = { "image/png": "png", "image/webp": "webp", "image/gif": "gif" }[contentType] || "jpg";
     if (!env.MEDIA?.put) throw new Error("R2 media bucket is not configured");
-    const key = `tiktok-${externalId}-${shortHash(thumbnailUrl)}.${ext}`;
+    // One deterministic key per post (reused on re-sync): no orphaned objects or rotating signed-URL keys.
+    const key = existing?.thumbnail_key || `tiktok-${externalId}.${ext}`;
     await env.MEDIA.put(key, bytes, { httpMetadata: { contentType } });
     return { thumbnail_key: key, has_media: 1 };
   } catch {
@@ -374,7 +376,10 @@ async function syncTikTokSource(env, source) {
 
   let oembed;
   try {
-    oembed = await fetchTikTokOembed(parsed.url);
+    // TikTok oEmbed rejects /photo/ URLs (400) but answers the same post ID under /video/;
+    // the stored permalink/media type still come from the original photo URL.
+    const oembedUrl = parsed.mediaKind === "photo" ? parsed.url.replace("/photo/", "/video/") : parsed.url;
+    oembed = await fetchTikTokOembed(oembedUrl);
   } catch (err) {
     const error = `TikTok oEmbed fetch failed: ${err?.message || err}`;
     return { source: await markTikTokSourceError(env, source, error, now), error: error.slice(0, 500) };
@@ -386,9 +391,7 @@ async function syncTikTokSource(env, source) {
   ).bind("tiktok", externalId).first();
   const thumb = await persistTikTokThumbnail(env, externalId, oembed.thumbnail_url, existing);
   const postId = `tiktok-${externalId}`;
-  await env.DB.prepare(
-    "INSERT INTO social_posts (id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, source, raw_updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(platform, external_id) DO UPDATE SET permalink = excluded.permalink, media_type = excluded.media_type, caption = excluded.caption, published_at = excluded.published_at, thumbnail_key = excluded.thumbnail_key, has_media = excluded.has_media, source = excluded.source, raw_updated_at = excluded.raw_updated_at",
-  ).bind(
+  await env.DB.prepare(SOCIAL_POST_UPSERT_SQL).bind(
     postId, "tiktok", externalId, parsed.url, tiktokMediaType(parsed, oembed),
     typeof oembed.title === "string" ? oembed.title.slice(0, 5000) : "",
     publishedAt, thumb.thumbnail_key, thumb.has_media, "oembed", now, existing?.created_at || now,
@@ -743,9 +746,8 @@ async function adminApi(request, env, pathname, requestUrl) {
     if (rejected) return rejected;
     const id = decodeId(curationMatch[1]);
     if (id === null) return json({ ok: false, error: "Social post not found." }, 404);
-    let body;
-    try { body = await request.json(); } catch { return json({ ok: false, error: "Expected JSON." }, 400); }
-    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ ok: false, error: "Expected JSON." }, 400);
+    const body = await parseJsonObject(request);
+    if (!body) return json({ ok: false, error: "Expected JSON." }, 400);
     const allowed = ["is_hidden", "is_pinned", "sort_order"];
     if (Object.keys(body).some((k) => !allowed.includes(k))) return json({ ok: false, error: "Unknown field." }, 400);
     if (!allowed.some((k) => k in body)) return json({ ok: false, error: "At least one of is_hidden, is_pinned, sort_order is required." }, 400);

@@ -897,7 +897,7 @@
         show("login");
         throw new Error("unauthorized");
       }
-      if (!res.ok) throw new Error("request failed");
+      if (!res.ok) return res.json().catch(function () { return {}; }).then(function (data) { throw new Error(data.error || "request failed"); });
       return res.json();
     });
   }
@@ -1056,21 +1056,6 @@
     });
   }
 
-  function tiktokRequest(method, path, body) {
-    return fetch(path, {
-      method: method,
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body || {}),
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        if (res.status === 401) { show("login"); throw new Error("unauthorized"); }
-        if (!res.ok) throw new Error(data.error || "request failed");
-        return data;
-      });
-    });
-  }
-
   function showTikTokError(message) {
     var el = document.getElementById("tiktok-error");
     el.textContent = message || "";
@@ -1081,6 +1066,31 @@
     loadSocial().catch(function () {});
     loadTikTok().catch(function () {});
   }
+
+  function tiktokSuccess(message) {
+    return function () { showTikTokError(""); setStatus(message); refreshSocial(); };
+  }
+
+  function tiktokFailure(err) {
+    if (err.message !== "unauthorized") showTikTokError(err.message);
+  }
+
+  // Pre-fill the publish date from the numeric post ID (upper 32 bits) before saving;
+  // a value the user typed manually is never overwritten.
+  var tiktokAutoDate = "";
+  function prefillTikTokDate(urlValue) {
+    var match = String(urlValue || "").match(/\/(?:video|photo)\/(\d{15,})/);
+    var dateInput = document.getElementById("tiktok-published");
+    if (!match || !dateInput) return;
+    var seconds = Number(BigInt(match[1]) >> 32n);
+    if (!(seconds >= 946684800 && seconds <= 4102444800)) return;
+    var formatted = new Date(seconds * 1000).toISOString().slice(0, 16);
+    if (!dateInput.value || dateInput.value === tiktokAutoDate) {
+      dateInput.value = formatted;
+      tiktokAutoDate = formatted;
+    }
+  }
+  document.getElementById("tiktok-url").addEventListener("input", function (event) { prefillTikTokDate(event.target.value); });
 
   function renderTikTok(sources) {
     var wrap = document.getElementById("tiktok-sources");
@@ -1131,20 +1141,19 @@
       saveBtn.type = "button"; saveBtn.className = "btn-outline"; saveBtn.textContent = "Save date";
       saveBtn.addEventListener("click", function () {
         if (!input.value) { showTikTokError("Choose a publish date first."); return; }
-        tiktokRequest("POST", "/admin/api/social/tiktok/" + encodeURIComponent(item.id), { published_at: input.value + ":00.000Z" })
-          .then(function () { showTikTokError(""); setStatus("TikTok publish date saved."); refreshSocial(); })
-          .catch(function (err) { if (err.message !== "unauthorized") showTikTokError(err.message); });
+        send("POST", "/admin/api/social/tiktok/" + encodeURIComponent(item.id), { published_at: input.value + ":00.000Z" })
+          .then(tiktokSuccess("TikTok publish date saved."))
+          .catch(tiktokFailure);
       });
 
       var syncBtn = document.createElement("button");
       syncBtn.type = "button"; syncBtn.className = "btn-outline"; syncBtn.textContent = "Sync now";
       syncBtn.addEventListener("click", function () {
-        tiktokRequest("POST", "/admin/api/social/tiktok/" + encodeURIComponent(item.id) + "/sync", {})
-          .then(function () { showTikTokError(""); setStatus("TikTok post synced."); refreshSocial(); })
+        send("POST", "/admin/api/social/tiktok/" + encodeURIComponent(item.id) + "/sync", {})
+          .then(tiktokSuccess("TikTok post synced."))
           .catch(function (err) {
-            if (err.message === "unauthorized") return;
-            showTikTokError(err.message);
-            loadTikTok().catch(function () {});
+            tiktokFailure(err);
+            if (err.message !== "unauthorized") loadTikTok().catch(function () {});
           });
       });
 
@@ -1152,9 +1161,9 @@
       removeBtn.type = "button"; removeBtn.className = "btn-outline btn-danger"; removeBtn.textContent = "Remove";
       removeBtn.addEventListener("click", function () {
         if (!confirm("Remove this TikTok URL? Its synced post will be removed too.")) return;
-        tiktokRequest("DELETE", "/admin/api/social/tiktok/" + encodeURIComponent(item.id), {})
-          .then(function () { showTikTokError(""); setStatus("TikTok post removed."); refreshSocial(); })
-          .catch(function (err) { if (err.message !== "unauthorized") showTikTokError(err.message); });
+        send("DELETE", "/admin/api/social/tiktok/" + encodeURIComponent(item.id), {})
+          .then(tiktokSuccess("TikTok post removed."))
+          .catch(tiktokFailure);
       });
 
       actions.append(field, saveBtn, syncBtn, removeBtn);
@@ -1349,28 +1358,28 @@
     var dateInput = document.getElementById("tiktok-published");
     var body = { url: urlInput.value.trim() };
     if (dateInput.value) body.published_at = dateInput.value + ":00.000Z";
-    tiktokRequest("POST", "/admin/api/social/tiktok", body)
+    send("POST", "/admin/api/social/tiktok", body)
       .then(function () {
         urlInput.value = "";
         dateInput.value = "";
+        tiktokAutoDate = "";
         setStatus("TikTok post added and synced.");
         refreshSocial();
       })
       .catch(function (err) {
-        if (err.message === "unauthorized") return;
-        showTikTokError(err.message);
-        loadTikTok().catch(function () {});
+        tiktokFailure(err);
+        if (err.message !== "unauthorized") loadTikTok().catch(function () {});
       });
   });
 
   document.getElementById("tiktok-sync-all").addEventListener("click", function () {
-    tiktokRequest("POST", "/admin/api/social/tiktok/sync", {})
+    send("POST", "/admin/api/social/tiktok/sync", {})
       .then(function (data) {
         showTikTokError("");
         setStatus("TikTok sync finished: " + data.synced + " synced, " + data.failed + " failed.", data.failed > 0);
         refreshSocial();
       })
-      .catch(function (err) { if (err.message !== "unauthorized") showTikTokError(err.message); });
+      .catch(tiktokFailure);
   });
 
   window.addEventListener("popstate", function () {
