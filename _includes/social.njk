@@ -1,0 +1,41 @@
+{%- set copy = ar if locale == "ar" else en -%}
+{%- set isAr = locale == "ar" -%}
+{%- set homePath = "/" if isAr else "/en/" -%}
+{%- set platforms = [
+  {"id": "facebook", "name": copy.footer.facebookShort, "label": copy.footer.facebookLabel, "handle": site.social.facebookHandle, "url": site.social.facebook, "icon": "ri-facebook-fill"},
+  {"id": "instagram", "name": copy.footer.instagramShort, "label": copy.footer.instagramLabel, "handle": site.social.instagramHandle, "url": site.social.instagram, "icon": "ri-instagram-line"},
+  {"id": "tiktok", "name": copy.footer.tiktokShort, "label": copy.footer.tiktokLabel, "handle": site.social.tiktokHandle, "url": site.social.tiktok, "icon": "ri-tiktok-fill"}
+] -%}
+<main>
+  <section class="hero social-hero">
+    <div class="wrap">
+      <h1>{{ copy.socialPage.heading }}</h1>
+      <p class="lede">{{ copy.socialPage.lede }}</p>
+    </div>
+    <div class="flag" aria-hidden="true"></div>
+  </section>
+
+  {%- for platform in platforms %}
+  <section class="social-platform" data-platform="{{ platform.id }}" aria-label="{{ platform.label }}">
+    <div class="wrap">
+      <div class="social-platform-head">
+        <h2><i class="{{ platform.icon }}" aria-hidden="true"></i> {{ platform.name }}</h2>
+        <p class="social-handle" dir="ltr">{{ platform.handle }}</p>
+        <a class="btn" href="{{ platform.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ copy.socialPage.followLabel }} {{ platform.label }}">{{ copy.socialPage.followLabel }} {{ platform.name }} <i class="ri-arrow-right-line" aria-hidden="true"></i></a>
+      </div>
+      <div class="social-posts" data-social-platform="{{ platform.id }}">
+        <p class="social-nojs">{{ copy.socialPage.noJsNotice }}</p>
+      </div>
+    </div>
+  </section>
+  {%- endfor %}
+
+  <section class="contact social-cta">
+    <div class="wrap">
+      <h2>{{ copy.socialPage.ctaHeading }}</h2>
+      <p>{{ copy.socialPage.ctaLede }}</p>
+      <p><a class="btn" href="{{ homePath }}#contact">{{ copy.hero.primaryAction }} <i class="ri-arrow-right-line" aria-hidden="true"></i></a></p>
+    </div>
+    <div class="flag" aria-hidden="true"></div>
+  </section>
+</main>

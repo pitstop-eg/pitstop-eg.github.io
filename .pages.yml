@@ -47,6 +47,15 @@ content:
           - name: tiktok
             label: TikTok URL
             type: string
+          - name: facebookHandle
+            label: Facebook Handle
+            type: string
+          - name: instagramHandle
+            label: Instagram Handle
+            type: string
+          - name: tiktokHandle
+            label: TikTok Handle
+            type: string
 
   - name: team
     label: Team Members
@@ -175,6 +184,9 @@ content:
           - name: team
             label: Team Link Label
             type: string
+          - name: social
+            label: Our Social Link Label
+            type: string
           - name: cta
             label: Header Button Label
             type: string
@@ -349,6 +361,9 @@ content:
         label: Footer
         type: object
         fields:
+          - name: navAriaLabel
+            label: Footer Nav ARIA Label
+            type: string
           - name: socialAriaLabel
             label: Social Nav ARIA Label
             type: string
@@ -376,6 +391,34 @@ content:
           - name: markdownRights
             label: Markdown Copyright Text
             type: string
+      - name: socialPage
+        label: Our Social Page
+        type: object
+        fields:
+          - name: metaTitle
+            label: Page Title
+            type: string
+          - name: metaDescription
+            label: Meta Description
+            type: text
+          - name: heading
+            label: Heading
+            type: string
+          - name: lede
+            label: Intro Text
+            type: text
+          - name: followLabel
+            label: Follow Button Prefix
+            type: string
+          - name: noJsNotice
+            label: No-JS Fallback Notice
+            type: text
+          - name: ctaHeading
+            label: Closing CTA Heading
+            type: string
+          - name: ctaLede
+            label: Closing CTA Text
+            type: text
       - name: notFound
         label: 404 Copy
         type: object
@@ -439,6 +482,9 @@ content:
           - name: team
             label: Team Link Label
             type: string
+          - name: social
+            label: Our Social Link Label
+            type: string
           - name: cta
             label: Header Button Label
             type: string
@@ -616,6 +662,9 @@ content:
         label: Footer
         type: object
         fields:
+          - name: navAriaLabel
+            label: Footer Nav ARIA Label
+            type: string
           - name: socialAriaLabel
             label: Social Nav ARIA Label
             type: string
@@ -643,6 +692,34 @@ content:
           - name: markdownRights
             label: Markdown Copyright Text
             type: string
+      - name: socialPage
+        label: Our Social Page
+        type: object
+        fields:
+          - name: metaTitle
+            label: Page Title
+            type: string
+          - name: metaDescription
+            label: Meta Description
+            type: text
+          - name: heading
+            label: Heading
+            type: string
+          - name: lede
+            label: Intro Text
+            type: text
+          - name: followLabel
+            label: Follow Button Prefix
+            type: string
+          - name: noJsNotice
+            label: No-JS Fallback Notice
+            type: text
+          - name: ctaHeading
+            label: Closing CTA Heading
+            type: string
+          - name: ctaLede
+            label: Closing CTA Text
+            type: text
       - name: notFound
         label: 404 Copy
         type: object

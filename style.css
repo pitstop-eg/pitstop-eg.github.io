@@ -237,6 +237,20 @@ transition: transform .42s cubic-bezier(.16,1,.3,1), background .25s; }
 .form-status[data-state="success"] .form-status-mail { display: none; }
 .form-status-mail { color: inherit; margin-inline-start: .3em; direction: ltr; unicode-bidi: embed; overflow-wrap: anywhere; }
 
+/* our social: asphalt hero, paper platform bands, asphalt closing CTA.
+   Post cards themselves arrive with live hydration (ticket 05). */
+.social-platform { background: var(--paper); border-top: 1px solid rgba(10, 15, 21, .18); }
+.social-platform-head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin-bottom: 1.5rem; }
+.social-platform-head h2 { margin-bottom: 0; display: flex; align-items: center; gap: .6rem; }
+.social-platform-head h2 i { color: var(--red); font-size: 1.6rem; line-height: 1; }
+.social-handle { font-weight: 700; font-size: 1rem; margin: 0; margin-inline-end: auto; overflow-wrap: anywhere; }
+.social-nojs { margin: 0; color: var(--track); max-width: 52ch; }
+.footer-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.5rem; }
+.footer-nav a { color: var(--paper); font-weight: 600; text-decoration: none; }
+.footer-nav a:hover { color: var(--yellow); }
+.social-cta .btn { margin-top: 1.5rem; }
+.social-cta a:focus-visible { outline-color: var(--yellow); }
+
 /* footer */
 .site-footer { background: var(--asphalt); color: var(--paper); padding: 0 0 2rem; }
 .site-footer .wrap { display: grid; justify-items: center; gap: 1rem; text-align: center; padding-top: 2.5rem; }

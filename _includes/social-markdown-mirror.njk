@@ -1,0 +1,12 @@
+{%- set copy = ar if locale == "ar" else en -%}
+# {{ copy.socialPage.heading | safe }}
+
+{{ copy.socialPage.lede | safe }}
+
+- [{{ copy.footer.facebookShort | safe }} — {{ site.social.facebookHandle | safe }}]({{ site.social.facebook | safe }})
+- [{{ copy.footer.instagramShort | safe }} — {{ site.social.instagramHandle | safe }}]({{ site.social.instagram | safe }})
+- [{{ copy.footer.tiktokShort | safe }} — {{ site.social.tiktokHandle | safe }}]({{ site.social.tiktok | safe }})
+
+{{ copy.socialPage.ctaHeading | safe }} {{ copy.socialPage.ctaLede | safe }}
+
+© 2026 {{ site.name | safe }}. {{ copy.footer.markdownRights | safe }}

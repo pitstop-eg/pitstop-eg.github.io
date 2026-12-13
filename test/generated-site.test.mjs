@@ -48,8 +48,12 @@ test("build outputs both languages, markdown mirrors, 404, sitemap, and discover
   for (const file of [
     "index.html",
     "en/index.html",
+    "social/index.html",
+    "en/social/index.html",
     "index.md",
     "en/index.md",
+    "social/index.md",
+    "en/social/index.md",
     "404.html",
     "sitemap.xml",
     "robots.txt",
@@ -114,6 +118,103 @@ test("sitemap lists Arabic and English homepages and excludes 404", () => {
   assert.match(sitemap, /<loc>https:\/\/pitstop-eg\.github\.io\/<\/loc>/);
   assert.match(sitemap, /<loc>https:\/\/pitstop-eg\.github\.io\/en\/<\/loc>/);
   assert.doesNotMatch(sitemap, /404\.html/);
+});
+
+test("social pages are bilingual with reciprocal hreflang, canonical, and language switch", () => {
+  const cases = [
+    ["social/index.html", "ar", "rtl", "/", "/social/", "/en/social/"],
+    ["en/social/index.html", "en", "ltr", "/en/", "/social/", "/en/social/"],
+  ];
+  for (const [file, lang, dir, otherHome, arPath, enPath] of cases) {
+    const html = read(file);
+    assert.match(html, new RegExp(`<html lang="${lang}" dir="${dir}">`), file);
+    assert.match(html, new RegExp(`<link rel="canonical" href="https://pitstop-eg\\.github\\.io${lang === "ar" ? arPath : enPath}">`), file);
+    assert.match(html, new RegExp(`hreflang="ar" href="https://pitstop-eg\\.github\\.io${arPath}"`), file);
+    assert.match(html, new RegExp(`hreflang="en" href="https://pitstop-eg\\.github\\.io${enPath}"`), file);
+    // language switch points at the other locale's social page
+    const other = lang === "ar" ? enPath : arPath;
+    assert.ok(
+      html.includes(`lang="${lang === "ar" ? "en" : "ar"}"`) && html.includes(other),
+      `${file} missing language switch to ${other}`,
+    );
+    assert.match(html, /property="og:url"/, file);
+    assert.match(html, /application\/ld\+json/, `${file} missing structured data`);
+    void otherHome;
+  }
+  const sitemap = read("sitemap.xml");
+  assert.match(sitemap, /<loc>https:\/\/pitstop-eg\.github\.io\/social\/<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/pitstop-eg\.github\.io\/en\/social\/<\/loc>/);
+  assert.match(sitemap, /hreflang="ar" href="https:\/\/pitstop-eg\.github\.io\/social\/"/);
+  assert.match(sitemap, /hreflang="en" href="https:\/\/pitstop-eg\.github\.io\/en\/social\/"/);
+});
+
+test("header and footer link to Our Social on every page in both locales", () => {
+  for (const [file, locale] of [
+    ["index.html", "ar"],
+    ["en/index.html", "en"],
+    ["social/index.html", "ar"],
+    ["en/social/index.html", "en"],
+  ]) {
+    const html = read(file);
+    const data = JSON.parse(readFileSync(new URL(`_data/${locale}.json`, root), "utf8"));
+    const socialHref = locale === "ar" ? "/social/" : "/en/social/";
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    assert.ok(header.includes(`href="${socialHref}"`), `${file} header missing Our Social link`);
+    assert.ok(header.includes(data.nav.social), `${file} header missing "${data.nav.social}"`);
+    const footer = html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));
+    assert.ok(footer.includes(`href="${socialHref}"`), `${file} footer missing Our Social link`);
+    assert.ok(footer.includes(data.nav.social), `${file} footer missing "${data.nav.social}"`);
+  }
+});
+
+test("social pages render platform sections in order with handles, Follow links, and no-JS fallback", () => {
+  const siteData = JSON.parse(readFileSync(new URL("_data/site.json", root), "utf8"));
+  for (const [file, locale] of [
+    ["social/index.html", "ar"],
+    ["en/social/index.html", "en"],
+  ]) {
+    const html = read(file);
+    const data = JSON.parse(readFileSync(new URL(`_data/${locale}.json`, root), "utf8"));
+    assert.ok(data.socialPage?.heading && data.socialPage?.noJsNotice, `${locale}.json missing socialPage copy`);
+    assert.ok(html.includes(data.socialPage.heading), `${file} missing social heading`);
+    // platform sections in Facebook -> Instagram -> TikTok order
+    const fb = html.indexOf('data-platform="facebook"');
+    const ig = html.indexOf('data-platform="instagram"');
+    const tt = html.indexOf('data-platform="tiktok"');
+    assert.ok(fb > -1 && fb < ig && ig < tt, `${file} platform sections out of order`);
+    const handles = [siteData.social.facebookHandle, siteData.social.instagramHandle, siteData.social.tiktokHandle];
+    assert.ok(handles.every(Boolean), "site.json missing a social handle");
+    for (const handle of handles) assert.ok(html.includes(handle), `${file} missing handle ${handle}`);
+    for (const url of [siteData.social.facebook, siteData.social.instagram, siteData.social.tiktok]) {
+      assert.ok(html.includes(`href="${url}" target="_blank" rel="noopener noreferrer"`), `${file} missing Follow link ${url}`);
+    }
+    assert.ok(html.includes(data.socialPage.noJsNotice), `${file} missing no-JS fallback notice`);
+    assert.match(html, /ri-facebook-fill/, file);
+    assert.match(html, /ri-instagram-line/, file);
+    assert.match(html, /ri-tiktok-fill/, file);
+    // closing Primary action CTA band links back to the homepage brief section
+    const ctaHref = locale === "ar" ? "/#contact" : "/en/#contact";
+    assert.ok(html.includes(`href="${ctaHref}"`), `${file} missing CTA link to ${ctaHref}`);
+    assert.ok(html.includes(data.hero.primaryAction), `${file} missing Primary action label`);
+  }
+  // markdown mirrors carry the same handles and profile links
+  for (const [file, locale] of [
+    ["social/index.md", "ar"],
+    ["en/social/index.md", "en"],
+  ]) {
+    const md = read(file);
+    const data = JSON.parse(readFileSync(new URL(`_data/${locale}.json`, root), "utf8"));
+    assert.ok(md.includes(data.socialPage.heading), `${file} missing heading`);
+    assert.ok(md.includes(siteData.social.instagramHandle), `${file} missing handle`);
+    assert.ok(md.includes(siteData.social.tiktok), `${file} missing profile link`);
+  }
+});
+
+test("PagesCMS schema exposes social handles and social page copy", () => {
+  const pagesYml = readFileSync(new URL(".pages.yml", root), "utf8");
+  for (const field of ["facebookHandle", "instagramHandle", "tiktokHandle", "socialPage", "social"]) {
+    assert.ok(pagesYml.includes(field), `.pages.yml missing ${field}`);
+  }
 });
 
 test("brief forms post to the PitStop Worker with lanes derived from the Lanes section", () => {
