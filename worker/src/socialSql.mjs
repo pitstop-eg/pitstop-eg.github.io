@@ -1,0 +1,6 @@
+// Shared social-feed SQL. Kept out of the Worker entrypoint (index.mjs):
+// workerd treats every export of the entry module as a handler, so value
+// exports there break startup. Tests import these to run the real SQL.
+// Upserts deliberately omit editorial flags (is_hidden, is_pinned, sort_order) so re-syncs preserve them.
+export const SOCIAL_POST_UPSERT_SQL = "INSERT INTO social_posts (id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, source, raw_updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(platform, external_id) DO UPDATE SET permalink = excluded.permalink, media_type = excluded.media_type, caption = excluded.caption, published_at = excluded.published_at, thumbnail_key = excluded.thumbnail_key, has_media = excluded.has_media, source = excluded.source, raw_updated_at = excluded.raw_updated_at";
+export const SOCIAL_SYNC_STATE_UPSERT_SQL = "INSERT INTO social_sync_state (platform, last_attempt_at, last_success_at, last_error) VALUES (?, ?, ?, ?) ON CONFLICT(platform) DO UPDATE SET last_attempt_at = excluded.last_attempt_at, last_success_at = COALESCE(excluded.last_success_at, social_sync_state.last_success_at), last_error = excluded.last_error";

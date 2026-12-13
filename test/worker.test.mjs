@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import worker, { SOCIAL_POST_UPSERT_SQL, SOCIAL_SYNC_STATE_UPSERT_SQL } from "../worker/src/index.mjs";
+import worker from "../worker/src/index.mjs";
+import { SOCIAL_POST_UPSERT_SQL, SOCIAL_SYNC_STATE_UPSERT_SQL } from "../worker/src/socialSql.mjs";
 
 const ORIGIN = "https://pitstop-inbox.workers.dev";
 const ENDPOINT = `${ORIGIN}/api/briefs`;

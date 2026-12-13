@@ -1,5 +1,6 @@
 // PitStop Brief Inbox backend: public brief submission endpoint and admin API.
 // The admin shell itself is a static asset in ../public/admin.html.
+import { SOCIAL_POST_UPSERT_SQL, SOCIAL_SYNC_STATE_UPSERT_SQL } from "./socialSql.mjs";
 const ALLOWED_ORIGINS = new Set([
   "https://pitstop-eg.github.io",
 ]);
@@ -49,9 +50,7 @@ function cookieAttrs(secure) {
 const SOCIAL_COLUMNS = "id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, is_hidden, is_pinned, sort_order, source, raw_updated_at, created_at";
 const SOCIAL_PLATFORMS = ["facebook", "instagram", "tiktok"];
 const TIKTOK_SOURCE_COLUMNS = "id, url, published_at, last_synced_at, last_error, created_at";
-// Upserts deliberately omit editorial flags (is_hidden, is_pinned, sort_order) so re-syncs preserve them.
-export const SOCIAL_POST_UPSERT_SQL = "INSERT INTO social_posts (id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, source, raw_updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(platform, external_id) DO UPDATE SET permalink = excluded.permalink, media_type = excluded.media_type, caption = excluded.caption, published_at = excluded.published_at, thumbnail_key = excluded.thumbnail_key, has_media = excluded.has_media, source = excluded.source, raw_updated_at = excluded.raw_updated_at";
-export const SOCIAL_SYNC_STATE_UPSERT_SQL = "INSERT INTO social_sync_state (platform, last_attempt_at, last_success_at, last_error) VALUES (?, ?, ?, ?) ON CONFLICT(platform) DO UPDATE SET last_attempt_at = excluded.last_attempt_at, last_success_at = COALESCE(excluded.last_success_at, social_sync_state.last_success_at), last_error = excluded.last_error";
+// SOCIAL_POST_UPSERT_SQL / SOCIAL_SYNC_STATE_UPSERT_SQL live in ./socialSql.mjs (see there).
 const BRIEF_COLUMNS = "id, name, phone, brand, budget, email, lanes, message, page, created_at, is_read";
 const DEFAULT_PAGE_SIZE = 8;
 const FILTER_WHERE = { unread: " WHERE is_read = 0", read: " WHERE is_read = 1" };
