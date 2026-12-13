@@ -648,6 +648,16 @@
     }
   }
 
+  .social-section { margin-top: 3rem; border-top: 3px solid var(--red); padding-top: 1.5rem; }
+  .social-section h2 { font-size: 1.6rem; margin-bottom: .5rem; }
+  .social-group h3 { font-size: 1.15rem; text-transform: capitalize; margin: 1.5rem 0 .5rem; }
+  .social-post { border-bottom: 1px solid rgba(10,15,21,.18); padding: 1rem .5rem; display: grid; gap: .5rem; }
+  .social-post .social-caption { overflow-wrap: anywhere; }
+  .social-post .social-meta { color: var(--track); font-size: 1rem; }
+  .social-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+  .social-actions .field input { color: var(--asphalt); background: #fff; border: 1px solid rgba(10,15,21,.35); width: 7rem; }
+  .badge { font-weight: 700; color: var(--red-deep); }
+
   /* =====================
      RESPONSIVE & ACCESSIBILITY
   ===================== */
@@ -754,6 +764,14 @@
         <p id="page-label" class="label" aria-live="polite"></p>
         <button id="next-page" class="btn-outline" type="button" disabled>Next</button>
       </nav>
+
+      <section id="social-section" class="social-section" aria-label="Social post curation">
+        <h2>Social Posts</h2>
+        <p>Hide, pin, or reorder posts shown on the Our Social page. Pinned posts come first, then custom sort_order, then newest.</p>
+        <div id="social-groups"></div>
+        <p id="social-empty" class="note" hidden>No social posts synced yet.</p>
+        <p id="social-error" class="note is-error" hidden>Could not load social posts.</p>
+      </section>
     </div>
   </section>
 
@@ -927,6 +945,84 @@
     });
   }
 
+  function updateCuration(id, body) {
+    return send("POST", "/admin/api/social/posts/" + encodeURIComponent(id) + "/curation", body)
+      .then(function () { return loadSocial(); })
+      .catch(function () { setStatus("Could not update this social post. Try again.", true); });
+  }
+
+  function renderSocial(posts) {
+    var groups = document.getElementById("social-groups");
+    groups.replaceChildren();
+    document.getElementById("social-empty").hidden = posts.length > 0;
+    document.getElementById("social-error").hidden = true;
+    ["facebook", "instagram", "tiktok"].forEach(function (platform) {
+      var items = posts.filter(function (p) { return p.platform === platform; });
+      if (!items.length) return;
+      var heading = document.createElement("h3");
+      heading.textContent = platform;
+      var wrap = document.createElement("div");
+      wrap.className = "social-group";
+      wrap.append(heading);
+      items.forEach(function (item) {
+        var row = document.createElement("div");
+        row.className = "social-post";
+        var caption = document.createElement("p");
+        caption.className = "social-caption";
+        caption.setAttribute("dir", "auto");
+        caption.textContent = item.caption || item.permalink || item.external_id;
+        var meta = document.createElement("p");
+        meta.className = "social-meta";
+        meta.textContent = formatDate(item.published_at, true) + (item.is_hidden ? " · " : "") ;
+        if (item.is_hidden) { var b1 = document.createElement("span"); b1.className = "badge"; b1.textContent = "Hidden"; meta.append(b1); }
+        if (item.is_pinned) { var b2 = document.createElement("span"); b2.className = "badge"; b2.textContent = " Pinned"; meta.append(b2); }
+
+        var actions = document.createElement("div");
+        actions.className = "social-actions";
+        var hideBtn = document.createElement("button");
+        hideBtn.type = "button"; hideBtn.className = "btn-outline";
+        hideBtn.textContent = item.is_hidden ? "Unhide" : "Hide";
+        hideBtn.setAttribute("aria-pressed", String(Boolean(item.is_hidden)));
+        hideBtn.addEventListener("click", function () { updateCuration(item.id, { is_hidden: !item.is_hidden }); });
+        var pinBtn = document.createElement("button");
+        pinBtn.type = "button"; pinBtn.className = "btn-outline";
+        pinBtn.textContent = item.is_pinned ? "Unpin" : "Pin";
+        pinBtn.setAttribute("aria-pressed", String(Boolean(item.is_pinned)));
+        pinBtn.addEventListener("click", function () { updateCuration(item.id, { is_pinned: !item.is_pinned }); });
+
+        var field = document.createElement("div");
+        field.className = "field";
+        var label = document.createElement("label");
+        var inputId = "sort-" + item.id.replace(/[^A-Za-z0-9_-]/g, "-");
+        label.htmlFor = inputId;
+        label.textContent = "sort_order";
+        var input = document.createElement("input");
+        input.id = inputId; input.type = "number"; input.min = "0"; input.step = "1";
+        input.value = item.sort_order == null ? "" : String(item.sort_order);
+        var saveBtn = document.createElement("button");
+        saveBtn.type = "button"; saveBtn.className = "btn-outline"; saveBtn.textContent = "Save order";
+        saveBtn.addEventListener("click", function () {
+          var value = input.value.trim();
+          updateCuration(item.id, { sort_order: value === "" ? null : Number(value) });
+        });
+        field.append(label, input);
+        actions.append(hideBtn, pinBtn, field, saveBtn);
+        row.append(caption, meta, actions);
+        wrap.append(row);
+      });
+      groups.append(wrap);
+    });
+  }
+
+  function loadSocial() {
+    return api("/admin/api/social/posts").then(function (data) {
+      renderSocial(data.posts || []);
+    }).catch(function (err) {
+      if (err && err.message === "unauthorized") throw err;
+      document.getElementById("social-error").hidden = false;
+    });
+  }
+
   function loadInbox() {
     var requested = filter;
     var requestedPage = page;
@@ -936,6 +1032,7 @@
         if (requested !== filter || requestedPage !== page) return;
         page = data.page;
         renderList(data.briefs, data);
+        loadSocial().catch(function () {});
         setStatus("");
         show("inbox");
       })

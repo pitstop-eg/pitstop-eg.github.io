@@ -31,6 +31,22 @@ Run Worker unit tests from the repository root:
 npm run test:worker
 ```
 
+## Social posts (Our Social feed)
+
+- `GET /api/social` — public, CORS-limited to the GitHub Pages origin (plus `DEV_ORIGINS` locally), `Cache-Control: public, max-age=60, s-maxage=300`. Returns `{ posts: { facebook, instagram, tiktok }, last_sync_at, generated_at }` with at most 3 visible posts per platform, ordered pinned first, then set `sort_order` ascending, then newest `published_at`. Hidden posts are excluded.
+- `GET /api/social/media/:id` — streams the post's persisted thumbnail from R2 (`MEDIA` binding) with its stored content type and `Cache-Control: public, max-age=31536000, immutable`; clean `404` when the post/object is absent.
+- `GET /admin/api/social/posts` and `POST /admin/api/social/posts/:id/curation` (`{ is_hidden?, is_pinned?, sort_order? }`) — authenticated Social curation in `/admin`, reusing the session cookie, same-origin, and JSON content-type checks.
+
+One-time R2 + schema setup:
+
+```sh
+cd worker
+npx wrangler r2 bucket create pitstop-social-media   # binding MEDIA in wrangler.toml
+npx wrangler d1 migrations apply pitstop-briefs --remote   # applies 0002_create_social.sql
+```
+
+Migration `0002_create_social.sql` adds `social_posts` (unique on `platform, external_id`), `tiktok_sources`, and `social_sync_state` alongside `briefs`. Platform sync itself (Meta Graph API, TikTok oEmbed, cron) is added by later tickets and upserts into these tables without overwriting editorial flags.
+
 ## First deploy
 
 1. Create the D1 database and put its returned `database_id` into `worker/wrangler.toml`:

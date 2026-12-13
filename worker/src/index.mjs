@@ -46,6 +46,9 @@ function cookieAttrs(secure) {
     ? "Path=/; HttpOnly; Secure; SameSite=Strict"
     : "Path=/; HttpOnly; SameSite=Strict";
 }
+const SOCIAL_COLUMNS = "id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, is_hidden, is_pinned, sort_order, source, raw_updated_at, created_at";
+const SOCIAL_PLATFORMS = ["facebook", "instagram", "tiktok"];
+const SOCIAL_ORDER = "is_pinned DESC, (sort_order IS NULL) ASC, sort_order ASC, published_at DESC, id ASC";
 const BRIEF_COLUMNS = "id, name, phone, brand, budget, email, lanes, message, page, created_at, is_read";
 const DEFAULT_PAGE_SIZE = 8;
 const FILTER_WHERE = { unread: " WHERE is_read = 0", read: " WHERE is_read = 1" };
@@ -62,18 +65,22 @@ export default {
     if (pathname.startsWith("/admin/api/")) return adminApi(request, env, pathname, requestUrl);
 
     const cors = corsHeaders(request.headers.get("Origin") || "", env);
+    const socialPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
         headers: {
           ...cors,
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type, Accept",
           "Access-Control-Max-Age": "86400",
         },
       });
     }
+
+    if (socialPath === "/api/social") return publicSocial(request, env, cors);
+    if (socialPath.startsWith("/api/social/media/")) return socialMedia(request, env, socialPath, cors);
 
     if (pathname !== "/api/briefs") return json({ ok: false, error: "Not found." }, 404, cors);
     if (request.method !== "POST") return json({ ok: false, error: "Method not allowed." }, 405, cors);
@@ -165,6 +172,85 @@ export default {
     return respondSubmission(request, { ok: true, status: 200, page, cors });
   },
 };
+
+// --- Social posts: public feed, R2 media, admin curation ---
+
+function compareSocial(a, b) {
+  if (Boolean(b.is_pinned) !== Boolean(a.is_pinned)) return b.is_pinned ? 1 : -1;
+  const aSort = a.sort_order, bSort = b.sort_order;
+  if (aSort == null && bSort != null) return 1;
+  if (aSort != null && bSort == null) return -1;
+  if (aSort != null && bSort != null && aSort !== bSort) return aSort - bSort;
+  const byDate = String(b.published_at || "").localeCompare(String(a.published_at || ""));
+  return byDate || String(a.id || "").localeCompare(String(b.id || ""));
+}
+
+function normalizePublicPost(row) {
+  const hasMedia = Boolean(row.has_media) && Boolean(row.thumbnail_key);
+  return {
+    id: row.id, platform: row.platform, external_id: row.external_id, permalink: row.permalink,
+    media_type: row.media_type, caption: row.caption, published_at: row.published_at,
+    has_media: hasMedia, is_pinned: Boolean(row.is_pinned), sort_order: row.sort_order ?? null,
+    thumbnail_url: hasMedia ? `/api/social/media/${encodeURIComponent(row.id)}` : null,
+  };
+}
+
+async function publicSocial(request, env, cors) {
+  if (request.method !== "GET" && request.method !== "HEAD") return json({ ok: false, error: "Method not allowed." }, 405, cors);
+  let rows;
+  try {
+    ({ results: rows } = await env.DB.prepare(
+      `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE is_hidden = 0 ORDER BY ${SOCIAL_ORDER}`,
+    ).all());
+  } catch (err) {
+    console.error("Failed to load social posts", err);
+    return json({ ok: false, error: "Social feed unavailable." }, 500, cors);
+  }
+  let lastSyncAt = null;
+  try {
+    const { results } = await env.DB.prepare("SELECT platform, last_success_at, last_error FROM social_sync_state").all();
+    for (const row of results || []) if (row.last_success_at && (!lastSyncAt || row.last_success_at > lastSyncAt)) lastSyncAt = row.last_success_at;
+  } catch { /* sync state is optional metadata; the feed itself still serves */ }
+
+  const posts = { facebook: [], instagram: [], tiktok: [] };
+  for (const row of (rows || []).filter((r) => !r.is_hidden).sort(compareSocial)) {
+    if (posts[row.platform] && posts[row.platform].length < 3) posts[row.platform].push(normalizePublicPost(row));
+  }
+  const headers = { ...cors, "Cache-Control": "public, max-age=60, s-maxage=300" };
+  if (request.method === "HEAD") return new Response(null, { status: 200, headers: { ...headers, "Content-Type": "application/json" } });
+  return json({ ok: true, posts, last_sync_at: lastSyncAt, generated_at: new Date().toISOString() }, 200, headers);
+}
+
+async function socialMedia(request, env, pathname, cors) {
+  const notFound = () => json({ ok: false, error: "Not found." }, 404, cors);
+  if (request.method !== "GET" && request.method !== "HEAD") return json({ ok: false, error: "Method not allowed." }, 405, cors);
+  const id = decodeId(pathname.slice("/api/social/media/".length));
+  if (!id || id.includes("/") || id.includes("\\") || id.includes("..")) return notFound();
+
+  let key = id;
+  try {
+    const row = await env.DB.prepare("SELECT thumbnail_key, has_media FROM social_posts WHERE id = ?").bind(id).first();
+    if (row) {
+      if (!row.thumbnail_key) return notFound();
+      key = row.thumbnail_key;
+    }
+  } catch { /* fall back to using :id as the R2 key directly */ }
+
+  if (!env.MEDIA?.get) return notFound();
+  let object;
+  try { object = await env.MEDIA.get(key); } catch { return notFound(); }
+  if (!object) return notFound();
+
+  const headers = {
+    ...cors,
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Content-Type": object.httpMetadata?.contentType || object.contentType || "application/octet-stream",
+    "X-Content-Type-Options": "nosniff",
+  };
+  const etag = object.httpEtag || object.etag;
+  if (etag) headers.ETag = etag;
+  return new Response(request.method === "HEAD" ? null : (object.body ?? object), { status: 200, headers });
+}
 
 function normalizePage(value) {
   return value === "/en" ? "/en" : "/ar";
@@ -454,6 +540,48 @@ async function adminApi(request, env, pathname, requestUrl) {
 
   if (!(await validSession(request, env))) {
     return json({ ok: false, error: "Unauthorized." }, 401);
+  }
+
+  if (pathname === "/admin/api/social/posts") {
+    if (request.method !== "GET") return methodNotAllowed();
+    const platform = requestUrl.searchParams.get("platform");
+    if (platform !== null && !SOCIAL_PLATFORMS.includes(platform)) return json({ ok: false, error: "Unknown platform." }, 400);
+    const { results } = platform
+      ? await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE platform = ? ORDER BY ${SOCIAL_ORDER}`).bind(platform).all()
+      : await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts ORDER BY platform ASC, ${SOCIAL_ORDER}`).all();
+    const posts = (results || []).sort((a, b) =>
+      (SOCIAL_PLATFORMS.indexOf(a.platform) - SOCIAL_PLATFORMS.indexOf(b.platform)) || compareSocial(a, b));
+    return json({ posts }, 200);
+  }
+
+  const curationMatch = pathname.match(/^\/admin\/api\/social\/posts\/([^/]+)\/curation$/);
+  if (curationMatch) {
+    if (request.method !== "POST") return methodNotAllowed();
+    const rejected = mutationRejected(request, env, requestUrl);
+    if (rejected) return rejected;
+    const id = decodeId(curationMatch[1]);
+    if (id === null) return json({ ok: false, error: "Social post not found." }, 404);
+    let body;
+    try { body = await request.json(); } catch { return json({ ok: false, error: "Expected JSON." }, 400); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ ok: false, error: "Expected JSON." }, 400);
+    const allowed = ["is_hidden", "is_pinned", "sort_order"];
+    if (Object.keys(body).some((k) => !allowed.includes(k))) return json({ ok: false, error: "Unknown field." }, 400);
+    if (!allowed.some((k) => k in body)) return json({ ok: false, error: "At least one of is_hidden, is_pinned, sort_order is required." }, 400);
+    for (const field of ["is_hidden", "is_pinned"]) {
+      if (field in body && typeof body[field] !== "boolean") return json({ ok: false, error: `${field} must be a boolean.` }, 400);
+    }
+    if ("sort_order" in body && body.sort_order !== null && (!Number.isSafeInteger(body.sort_order) || body.sort_order < 0))
+      return json({ ok: false, error: "sort_order must be a non-negative integer or null." }, 400);
+
+    const existing = await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE id = ?`).bind(id).first();
+    if (!existing) return json({ ok: false, error: "Social post not found." }, 404);
+    const isHidden = "is_hidden" in body ? (body.is_hidden ? 1 : 0) : (existing.is_hidden ? 1 : 0);
+    const isPinned = "is_pinned" in body ? (body.is_pinned ? 1 : 0) : (existing.is_pinned ? 1 : 0);
+    const sortOrder = "sort_order" in body ? body.sort_order : (existing.sort_order ?? null);
+    const result = await env.DB.prepare("UPDATE social_posts SET is_hidden = ?, is_pinned = ?, sort_order = ? WHERE id = ?")
+      .bind(isHidden, isPinned, sortOrder, id).run();
+    if (!result.meta?.changes) return json({ ok: false, error: "Social post not found." }, 404);
+    return json({ ok: true, post: { ...existing, is_hidden: isHidden, is_pinned: isPinned, sort_order: sortOrder } }, 200);
   }
 
   if (pathname === "/admin/api/briefs") {

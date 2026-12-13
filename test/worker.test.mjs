@@ -481,6 +481,189 @@ test("worker static pages and assets carry PitStop brand marks and tokens", () =
   assert.match(wranglerToml, /run_worker_first\s*=\s*\["\/api\/\*",\s*"\/admin\/api\/\*"\]/);
 });
 
+// Social posts (Ticket 02): public feed, R2 media, admin curation.
+
+function fakeSocialDb(posts = [], syncRows = []) {
+  return {
+    prepare(sql) {
+      const statement = {
+        args: [],
+        bind(...args) { statement.args = args; return statement; },
+        async run() {
+          if (/UPDATE social_posts/i.test(sql)) {
+            const [isHidden, isPinned, sortOrder, id] = statement.args;
+            const row = posts.find((p) => p.id === id);
+            if (row) { row.is_hidden = isHidden; row.is_pinned = isPinned; row.sort_order = sortOrder; }
+            return { success: true, meta: { changes: row ? 1 : 0 } };
+          }
+          return { success: true, meta: { changes: 0 } };
+        },
+        async all() {
+          if (/FROM social_sync_state/i.test(sql)) return { results: syncRows.slice() };
+          if (/FROM social_posts/i.test(sql)) {
+            let results = posts.slice();
+            if (/WHERE is_hidden = 0/i.test(sql)) results = results.filter((p) => !p.is_hidden);
+            if (/WHERE platform = \?/i.test(sql)) results = results.filter((p) => p.platform === statement.args[0]);
+            return { results };
+          }
+          return { results: [] };
+        },
+        async first() {
+          if (/FROM social_posts/i.test(sql)) return posts.find((p) => p.id === statement.args[0]) ?? null;
+          if (/FROM social_sync_state/i.test(sql)) return syncRows[0] ?? null;
+          return null;
+        },
+      };
+      return statement;
+    },
+  };
+}
+
+function fakeR2(objects = {}) {
+  const map = new Map(Object.entries(objects));
+  return { map, async get(key) { return map.get(key) ?? null; }, async put(key, value, opts) { map.set(key, { body: value, httpMetadata: opts?.httpMetadata }); } };
+}
+
+function socialEnv(db, media, overrides = {}) {
+  return env(db, { MEDIA: media, ...overrides });
+}
+
+function post(overrides = {}) {
+  return {
+    id: "fb-1", platform: "facebook", external_id: "111", permalink: "https://facebook.example/p1",
+    media_type: "image", caption: "Launch day", published_at: "2026-12-01T10:00:00.000Z",
+    thumbnail_key: "fb-1.jpg", has_media: 1, is_hidden: 0, is_pinned: 0, sort_order: null,
+    source: "meta", raw_updated_at: null, created_at: "2026-12-01T10:00:00.000Z", ...overrides,
+  };
+}
+
+test("social migration creates social_posts, tiktok_sources, social_sync_state and R2 binding is configured", () => {
+  const sql = readFileSync(new URL("../worker/migrations/0002_create_social.sql", import.meta.url), "utf8");
+  for (const table of ["social_posts", "tiktok_sources", "social_sync_state"]) assert.match(sql, new RegExp(`CREATE TABLE ${table}`));
+  for (const col of ["external_id", "thumbnail_key", "has_media", "is_hidden", "is_pinned", "sort_order", "published_at"])
+    assert.match(sql, new RegExp(col));
+  assert.match(sql, /UNIQUE\s*\(\s*platform\s*,\s*external_id\s*\)/);
+  const toml = readFileSync(new URL("../worker/wrangler.toml", import.meta.url), "utf8");
+  assert.match(toml, /\[\[r2_buckets\]\]/);
+  assert.match(toml, /binding\s*=\s*"MEDIA"/);
+  assert.match(toml, /bucket_name\s*=\s*"pitstop-social-media"/);
+});
+
+test("GET /api/social groups max 3 visible per platform ordered pinned > sort_order(set) > newest, hidden excluded", async () => {
+  const posts = [
+    post({ id: "fb-old", external_id: "1", published_at: "2026-11-01T00:00:00.000Z" }),
+    post({ id: "fb-new", external_id: "2", published_at: "2026-12-05T00:00:00.000Z" }),
+    post({ id: "fb-pinned", external_id: "3", published_at: "2026-10-01T00:00:00.000Z", is_pinned: 1 }),
+    post({ id: "fb-sorted", external_id: "4", published_at: "2026-09-01T00:00:00.000Z", sort_order: 1 }),
+    post({ id: "fb-hidden", external_id: "5", published_at: "2026-12-06T00:00:00.000Z", is_hidden: 1, is_pinned: 1 }),
+    post({ id: "ig-1", platform: "instagram", external_id: "9", media_type: "VIDEO", has_media: 1, published_at: "2026-12-02T00:00:00.000Z" }),
+    post({ id: "tt-1", platform: "tiktok", external_id: "10", has_media: 0, thumbnail_key: null, published_at: "2026-12-03T00:00:00.000Z" }),
+  ];
+  const db = fakeSocialDb(posts, [{ platform: "facebook", last_success_at: "2026-12-10T00:00:00.000Z" }]);
+  const res = await worker.fetch(new Request(`${ORIGIN}/api/social`, { headers: { Origin: "https://pitstop-eg.github.io" } }), socialEnv(db, fakeR2()));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), "https://pitstop-eg.github.io");
+  assert.match(res.headers.get("Cache-Control"), /max-age=60/);
+  assert.match(res.headers.get("Cache-Control"), /s-maxage=300/);
+  const body = await res.json();
+  const grouped = body.posts ?? body;
+  assert.deepEqual(Object.keys(grouped).sort(), ["facebook", "instagram", "tiktok"]);
+  assert.deepEqual(grouped.facebook.map((p) => p.id), ["fb-pinned", "fb-sorted", "fb-new"]);
+  assert.equal(grouped.facebook[0].is_pinned, true);
+  assert.equal(grouped.facebook[0].thumbnail_url, `/api/social/media/fb-pinned`);
+  assert.equal(grouped.instagram[0].media_type, "VIDEO");
+  assert.equal(grouped.tiktok[0].has_media, false);
+  assert.equal(grouped.tiktok[0].thumbnail_url, null);
+  assert.equal(body.last_sync_at, "2026-12-10T00:00:00.000Z");
+});
+
+test("GET /api/social with no rows returns empty groups; untrusted origin gets no CORS header", async () => {
+  const db = fakeSocialDb([]);
+  const res = await worker.fetch(new Request(`${ORIGIN}/api/social`, { headers: { Origin: "https://evil.example" } }), socialEnv(db, fakeR2()));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), null);
+  const body = await res.json();
+  assert.deepEqual((body.posts ?? body).facebook, []);
+  const opt = await worker.fetch(new Request(`${ORIGIN}/api/social`, { method: "OPTIONS", headers: { Origin: "https://pitstop-eg.github.io" } }), socialEnv(db, fakeR2()));
+  assert.equal(opt.status, 204);
+  assert.match(opt.headers.get("Access-Control-Allow-Methods"), /GET/);
+});
+
+test("GET /api/social/media/:id streams R2 thumbnail with immutable cache; absent object/post is clean 404", async () => {
+  const posts = [post({ id: "fb-1", thumbnail_key: "fb-1.jpg" }), post({ id: "tt-1", platform: "tiktok", has_media: 0, thumbnail_key: null })];
+  const media = fakeR2({ "fb-1.jpg": { body: "jpeg-bytes", httpMetadata: { contentType: "image/jpeg" }, httpEtag: '"abc"' } });
+  const res = await worker.fetch(new Request(`${ORIGIN}/api/social/media/fb-1`), socialEnv(fakeSocialDb(posts), media));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Content-Type"), "image/jpeg");
+  assert.match(res.headers.get("Cache-Control"), /immutable/);
+  assert.equal(await res.text(), "jpeg-bytes");
+
+  for (const url of [`${ORIGIN}/api/social/media/tt-1`, `${ORIGIN}/api/social/media/missing`, `${ORIGIN}/api/social/media/%2E%2E%2Fsecret`]) {
+    const missing = await worker.fetch(new Request(url), socialEnv(fakeSocialDb(posts), media));
+    assert.equal(missing.status, 404, url);
+  }
+});
+
+test("admin social API requires auth, lists including hidden by platform, and toggles hide/pin/sort_order", async () => {
+  const posts = [post({ id: "fb-1" }), post({ id: "ig-1", platform: "instagram", is_hidden: 1 })];
+  const db = fakeSocialDb(posts);
+  const e = socialEnv(db, fakeR2());
+
+  assert.equal((await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts`), e)).status, 401);
+  assert.equal((await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/fb-1/curation`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: "{}" }), e)).status, 401);
+
+  const cookie = makeCookie();
+  const list = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts`, { headers: { Cookie: cookie } }), e);
+  assert.equal(list.status, 200);
+  const listBody = await list.json();
+  assert.equal(listBody.posts.length, 2);
+  assert.equal(listBody.posts.find((p) => p.id === "ig-1").is_hidden, 1);
+
+  const upd = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/fb-1/curation`, {
+    method: "POST", headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" },
+    body: JSON.stringify({ is_hidden: true, is_pinned: true, sort_order: 2 }),
+  }), e);
+  assert.equal(upd.status, 200);
+  assert.deepEqual([posts[0].is_hidden, posts[0].is_pinned, posts[0].sort_order], [1, 1, 2]);
+  assert.deepEqual((await upd.json()).post.is_hidden, 1);
+
+  // clearing sort_order with null, invalid payloads, unknown id, cross-origin, non-JSON
+  const clear = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/fb-1/curation`, {
+    method: "POST", headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" },
+    body: JSON.stringify({ sort_order: null }),
+  }), e);
+  assert.equal(clear.status, 200); assert.equal(posts[0].sort_order, null); assert.equal(posts[0].is_pinned, 1);
+
+  for (const [body, status] of [[{}, 400], [{ is_hidden: "yes" }, 400], [{ sort_order: -1 }, 400], [{ sort_order: 1.5 }, 400], [{ bogus: 1 }, 400]]) {
+    const r = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/fb-1/curation`, {
+      method: "POST", headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }), e);
+    assert.equal(r.status, status, JSON.stringify(body));
+  }
+  const notFound = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/nope/curation`, {
+    method: "POST", headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ is_pinned: true }),
+  }), e);
+  assert.equal(notFound.status, 404);
+
+  const cross = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/fb-1/curation`, {
+    method: "POST", headers: { Cookie: cookie, Origin: "https://evil.example", "Content-Type": "application/json" }, body: JSON.stringify({ is_pinned: false }),
+  }), e);
+  assert.equal(cross.status, 403);
+  const nonJson = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/fb-1/curation`, {
+    method: "POST", headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "text/plain" }, body: "x",
+  }), e);
+  assert.equal(nonJson.status, 415);
+});
+
+test("admin.html exposes Social curation controls wired to /admin/api/social/posts", () => {
+  const html = readFileSync(new URL("../worker/public/admin.html", import.meta.url), "utf8");
+  assert.match(html, /id="social-view"|id="social-section"/);
+  assert.match(html, /\/admin\/api\/social\/posts/);
+  assert.match(html, /Hide|Unhide/);
+  assert.match(html, /Pin|Unpin/);
+  assert.match(html, /sort_order/);
+});
+
 test("invalid session signature is rejected", async () => {
   const res = await worker.fetch(
     new Request(`${ORIGIN}/admin/api/briefs`, {

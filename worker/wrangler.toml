@@ -13,6 +13,13 @@ directory = "./public"
 not_found_handling = "404-page"
 run_worker_first = ["/api/*", "/admin/api/*"]
 
+# Persisted Social Post thumbnails, served via GET /api/social/media/:id
+# (covered by the "/api/*" run_worker_first route above). Create once with:
+#   npx wrangler r2 bucket create pitstop-social-media
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "pitstop-social-media"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "pitstop-briefs"
