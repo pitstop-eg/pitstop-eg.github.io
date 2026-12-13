@@ -35,11 +35,15 @@ function buildPostCard(post, config) {
   const date = dateText
     ? `<time datetime="${escapeHtml(post.published_at)}">${escapeHtml(dateText)}</time>`
     : "";
-  return `<a class="social-card" href="${escapeHtml(post.permalink)}" target="_blank" rel="noopener noreferrer">${media}${badge}<span class="social-card-body">${caption}<span class="social-card-meta">${date}<i class="${escapeHtml(config.icon)}" aria-hidden="true"></i></span></span></a>`;
+  // Caption-less posts would otherwise be a bare-date (or empty) link: name them explicitly.
+  const name = post.caption
+    ? ""
+    : ` aria-label="${escapeHtml([config.platformName, dateText, isVideoPost(post) ? config.videoLabel : ""].filter(Boolean).join(" — "))}"`;
+  return `<a class="social-card" href="${escapeHtml(post.permalink)}" target="_blank" rel="noopener noreferrer"${name}>${media}${badge}<span class="social-card-body">${caption}<span class="social-card-meta">${date}<i class="${escapeHtml(config.icon)}" aria-hidden="true"></i></span></span></a>`;
 }
 
 function buildSeeMoreCard(config) {
-  return `<a class="social-card social-card--more" href="${escapeHtml(config.profileUrl)}" target="_blank" rel="noopener noreferrer"><span class="social-card-media social-card-media--fallback"><i class="${escapeHtml(config.icon)}" aria-hidden="true"></i><i class="ri-arrow-right-line social-card-arrow" aria-hidden="true"></i></span><span class="social-card-body"><span class="social-card-caption">${escapeHtml(config.seeMoreLabel)} ${escapeHtml(config.platformName)}</span></span></a>`;
+  return `<a class="social-card social-card--more" href="${escapeHtml(config.profileUrl)}" target="_blank" rel="noopener noreferrer"><span class="social-card-media social-card-media--fallback"><i class="${escapeHtml(config.icon)}" aria-hidden="true"></i><i class="ri-arrow-right-line social-card-arrow" aria-hidden="true"></i></span><span class="social-card-body"><span class="social-card-caption" dir="auto">${escapeHtml(config.seeMoreLabel)} ${escapeHtml(config.platformName)}</span></span></a>`;
 }
 
 // Up to 3 posts + "See more" card; an empty platform renders nothing (header + Follow only).
@@ -49,22 +53,12 @@ function renderPlatformCards(posts, config) {
   return visible.map((post) => buildPostCard(post, config)).join("") + buildSeeMoreCard(config);
 }
 
-function configFromDataset(dataset) {
-  return {
-    locale: dataset.locale,
-    platformName: dataset.platformName,
-    profileUrl: dataset.profileUrl,
-    icon: dataset.icon,
-    seeMoreLabel: dataset.seeMoreLabel,
-    videoLabel: dataset.videoLabel,
-  };
-}
-
+// dataset keys already match the builder config names (data-platform-name -> platformName, ...).
 // payload is null on fetch/HTTP failure: every platform falls back to header-only.
 function hydrateContainers(containers, payload) {
   for (const container of containers) {
     const posts = payload?.posts?.[container.dataset.socialPlatform];
-    container.innerHTML = renderPlatformCards(posts, configFromDataset(container.dataset));
+    container.innerHTML = renderPlatformCards(posts, container.dataset);
   }
 }
 

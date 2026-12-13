@@ -37,6 +37,14 @@ test("post card is a 4:5 external anchor with clamped dir=auto caption, localize
   assert.match(html, /<i class="ri-instagram-line" aria-hidden="true"><\/i>/);
 });
 
+test("caption-less posts still get an accessible name; captioned posts are named by their content", () => {
+  const bare = buildPostCard(post({ caption: "", media_type: "photo" }), config);
+  assert.match(bare, /aria-label="Instagram — Dec 13, 2026"/);
+  const video = buildPostCard(post({ caption: null }), config);
+  assert.match(video, /aria-label="Instagram — Dec 13, 2026 — Video"/);
+  assert.doesNotMatch(buildPostCard(post(), config), /aria-label=/);
+});
+
 test("video badge appears only on video posts", () => {
   assert.equal(isVideoPost({ media_type: "video" }), true);
   assert.equal(isVideoPost({ media_type: "REELS" }), true);
@@ -66,7 +74,7 @@ test("platform renders at most 3 posts plus a See more card, and nothing when em
   const html = renderPlatformCards(posts, config);
   assert.equal((html.match(/<a class="social-card"/g) || []).length, 3);
   assert.match(html, /<a class="social-card social-card--more" href="https:\/\/www\.instagram\.com\/pitstop\.agency\.eg\/" target="_blank" rel="noopener noreferrer">/);
-  assert.match(html, /See more on Instagram/);
+  assert.match(html, /<span class="social-card-caption" dir="auto">See more on Instagram<\/span>/);
   assert.equal(renderPlatformCards([], config), "");
   assert.equal(renderPlatformCards(undefined, config), "");
 });

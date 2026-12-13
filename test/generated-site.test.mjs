@@ -253,9 +253,9 @@ test("social pages hydrate from /api/social with PitStop card CSS (ticket 05)", 
   assert.match(css, /\.social-card \{[^}]*border-radius: 0/, "cards must be square");
   assert.doesNotMatch(css, /\.social-card \{[^}]*box-shadow/, "cards must not shadow");
   assert.match(css, /\.social-card::before \{[^}]*height: 3px/, "3px top rule");
-  assert.match(css, /\.social-card:hover::before,\s*\.social-card:focus-visible::before \{[^}]*scaleX\(1\)/, "rule extends on hover/focus");
+  assert.match(css, /\.social-card:hover::before,\s*\.social-card:focus::before \{[^}]*scaleX\(1\)/, "rule extends on hover/focus");
   assert.match(css, /\.social-card \{[^}]*background: rgba\(216, 19, 16, \.06\)/, "6% red tint at rest");
-  assert.match(css, /\.social-card:hover,\s*\.social-card:focus-visible \{[^}]*\.12\)/, "12% tint on hover/focus");
+  assert.match(css, /\.social-card:hover,\s*\.social-card:focus \{[^}]*\.12\)/, "12% tint on hover/focus");
   assert.match(css, /\.social-card-media \{[^}]*aspect-ratio: 4 \/ 5/, "4:5 media");
   assert.match(css, /\.social-card-media img \{[^}]*object-fit: cover/, "cover thumbnails");
   assert.match(css, /\.social-card-media--fallback \{[^}]*background: var\(--asphalt\)/, "Asphalt fallback tile");
