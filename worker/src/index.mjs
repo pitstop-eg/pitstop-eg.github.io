@@ -767,9 +767,33 @@ async function adminApi(request, env, pathname, requestUrl) {
     const { results } = platform
       ? await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE platform = ?`).bind(platform).all()
       : await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts`).all();
-    const posts = (results || []).sort((a, b) =>
-      (SOCIAL_PLATFORMS.indexOf(a.platform) - SOCIAL_PLATFORMS.indexOf(b.platform)) || compareSocial(a, b));
+    // Global feed order (pinned, then sort_order, then newest) across platforms,
+    // so the admin drag list shows exactly what the public feed shows.
+    const posts = (results || []).sort(compareSocial);
     return json({ posts }, 200);
+  }
+
+  // Bulk reorder from /admin drag-and-drop: ids in desired order get sort_order 0..n-1.
+  // Editorial flags are untouched (only sort_order is written), so pins/hides survive.
+  if (pathname === "/admin/api/social/posts/reorder") {
+    if (request.method !== "POST") return methodNotAllowed();
+    const rejected = mutationRejected(request, env, requestUrl);
+    if (rejected) return rejected;
+    const body = await parseJsonObject(request);
+    if (!body) return json({ ok: false, error: "Expected JSON." }, 400);
+    if (Object.keys(body).some((k) => k !== "ids")) return json({ ok: false, error: "Unknown field." }, 400);
+    const ids = body.ids;
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 500
+      || ids.some((id) => typeof id !== "string" || !id)
+      || new Set(ids).size !== ids.length)
+      return json({ ok: false, error: "ids must be a unique array of post ids." }, 400);
+    const { results } = await env.DB.prepare("SELECT id FROM social_posts").all();
+    const known = new Set((results || []).map((r) => r.id));
+    if (ids.some((id) => !known.has(id))) return json({ ok: false, error: "Unknown post id." }, 400);
+    for (let i = 0; i < ids.length; i++) {
+      await env.DB.prepare("UPDATE social_posts SET sort_order = ? WHERE id = ?").bind(i, ids[i]).run();
+    }
+    return json({ ok: true, reordered: ids.length }, 200);
   }
 
   const curationMatch = pathname.match(/^\/admin\/api\/social\/posts\/([^/]+)\/curation$/);

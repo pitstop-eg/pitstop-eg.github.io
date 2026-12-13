@@ -550,6 +550,12 @@ function fakeSocialDb(posts = [], syncRows = [], sources = []) {
             if (row) row.published_at = publishedAt;
             return { success: true, meta: { changes: row ? 1 : 0 } };
           }
+          if (/UPDATE social_posts SET sort_order/i.test(sql)) {
+            const [sortOrder, id] = statement.args;
+            const row = posts.find((p) => p.id === id);
+            if (row) row.sort_order = sortOrder;
+            return { success: true, meta: { changes: row ? 1 : 0 } };
+          }
           if (/UPDATE social_posts/i.test(sql)) {
             const [isHidden, isPinned, sortOrder, id] = statement.args;
             const row = posts.find((p) => p.id === id);
@@ -729,14 +735,60 @@ test("admin social API requires auth, lists including hidden by platform, and to
   assert.equal(nonJson.status, 415);
 });
 
+test("admin social reorder assigns sequential sort_order, validates ids, and list order is global feed order", async () => {
+  const posts = [
+    post({ id: "fb-1", published_at: "2026-12-10T00:00:00.000Z" }),
+    post({ id: "ig-1", platform: "instagram", external_id: "2", published_at: "2026-11-01T00:00:00.000Z", is_pinned: 0 }),
+    post({ id: "tt-1", platform: "tiktok", external_id: "3", published_at: "2026-10-01T00:00:00.000Z", is_pinned: 1, is_hidden: 1 }),
+  ];
+  const db = fakeSocialDb(posts);
+  const e = socialEnv(db, fakeR2());
+  const cookie = makeCookie();
+
+  // Global order (same comparator as the public feed): pinned first across platforms, then newest.
+  const list = await (await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts`, { headers: { Cookie: cookie } }), e)).json();
+  assert.deepEqual(list.posts.map((p) => p.id), ["tt-1", "fb-1", "ig-1"]);
+
+  assert.equal((await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/reorder`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ ids: ["ig-1"] }) }), e)).status, 401);
+
+  const res = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/reorder`, {
+    method: "POST", headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" },
+    body: JSON.stringify({ ids: ["ig-1", "fb-1", "tt-1"] }),
+  }), e);
+  assert.equal(res.status, 200);
+  assert.deepEqual(posts.map((p) => p.sort_order), [1, 0, 2]);
+  assert.equal(posts[2].is_pinned, 1, "reorder preserves editorial flags");
+  assert.equal(posts[2].is_hidden, 1);
+
+  for (const body of [{ ids: "ig-1" }, { ids: [] }, { ids: ["ig-1", "ig-1"] }, { ids: [42] }, { ids: ["ig-1"], extra: 1 }, {}]) {
+    const r = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/reorder`, {
+      method: "POST", headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }), e);
+    assert.equal(r.status, 400, JSON.stringify(body));
+  }
+  const unknown = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/reorder`, {
+    method: "POST", headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ ids: ["nope"] }),
+  }), e);
+  assert.equal(unknown.status, 400);
+  const cross = await worker.fetch(new Request(`${ORIGIN}/admin/api/social/posts/reorder`, {
+    method: "POST", headers: { Cookie: cookie, Origin: "https://evil.example", "Content-Type": "application/json" }, body: JSON.stringify({ ids: ["ig-1"] }),
+  }), e);
+  assert.equal(cross.status, 403);
+});
+
 test("admin.html exposes Social curation controls wired to /admin/api/social/posts", () => {
   const html = readFileSync(new URL("../worker/public/admin.html", import.meta.url), "utf8");
   assert.match(html, /id="social-view"|id="social-section"/);
   assert.match(html, /\/admin\/api\/social\/posts/);
   assert.match(html, /Hide|Unhide/);
   assert.match(html, /Pin|Unpin/);
-  assert.match(html, /sort_order/);
-  assert.match(html, /\.social-actions \.field input:focus-visible\s*\{[^}]*3px solid var\(--red-deep\)/);
+  // Drag-and-drop ordering: grip-initiated HTML5 drag + arrow buttons, saving via the bulk reorder endpoint.
+  assert.match(html, /\/admin\/api\/social\/posts\/reorder/);
+  assert.match(html, /draggable\s*=\s*"true"|draggable = true|\.draggable = true/);
+  assert.match(html, /addEventListener\("dragstart"|"dragover"/);
+  assert.match(html, /\/api\/social\/media\//, "rows render persisted thumbnails");
+  assert.doesNotMatch(html, /Save order/, "numeric sort_order input is replaced by drag ordering");
+  assert.match(html, /\.tiktok-source-edit input:focus-visible\s*\{[^}]*3px solid var\(--red-deep\)/);
 });
 
 // TikTok curation (Ticket 03): oEmbed sync, R2 thumbnails, editable dates.
