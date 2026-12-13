@@ -570,7 +570,9 @@ test("GET /api/social groups max 3 visible per platform ordered pinned > sort_or
   assert.deepEqual(Object.keys(grouped).sort(), ["facebook", "instagram", "tiktok"]);
   assert.deepEqual(grouped.facebook.map((p) => p.id), ["fb-pinned", "fb-sorted", "fb-new"]);
   assert.equal(grouped.facebook[0].is_pinned, true);
-  assert.equal(grouped.facebook[0].thumbnail_url, `/api/social/media/fb-pinned`);
+  assert.equal(grouped.facebook[0].thumbnail_url, `${ORIGIN}/api/social/media/fb-pinned`);
+  assert.equal(body.platforms.facebook.last_success_at, "2026-12-10T00:00:00.000Z");
+  assert.equal(body.platforms.tiktok.last_success_at, null);
   assert.equal(grouped.instagram[0].media_type, "VIDEO");
   assert.equal(grouped.tiktok[0].has_media, false);
   assert.equal(grouped.tiktok[0].thumbnail_url, null);
@@ -587,18 +589,20 @@ test("GET /api/social with no rows returns empty groups; untrusted origin gets n
   const opt = await worker.fetch(new Request(`${ORIGIN}/api/social`, { method: "OPTIONS", headers: { Origin: "https://pitstop-eg.github.io" } }), socialEnv(db, fakeR2()));
   assert.equal(opt.status, 204);
   assert.match(opt.headers.get("Access-Control-Allow-Methods"), /GET/);
+  const briefOpt = await worker.fetch(new Request(`${ORIGIN}/api/briefs`, { method: "OPTIONS", headers: { Origin: "https://pitstop-eg.github.io" } }), socialEnv(db, fakeR2()));
+  assert.equal(briefOpt.headers.get("Access-Control-Allow-Methods"), "POST, OPTIONS");
 });
 
 test("GET /api/social/media/:id streams R2 thumbnail with immutable cache; absent object/post is clean 404", async () => {
   const posts = [post({ id: "fb-1", thumbnail_key: "fb-1.jpg" }), post({ id: "tt-1", platform: "tiktok", has_media: 0, thumbnail_key: null })];
-  const media = fakeR2({ "fb-1.jpg": { body: "jpeg-bytes", httpMetadata: { contentType: "image/jpeg" }, httpEtag: '"abc"' } });
+  const media = fakeR2({ "fb-1.jpg": { body: "jpeg-bytes", httpMetadata: { contentType: "image/jpeg" }, httpEtag: '"abc"' }, orphan: { body: "orphan-bytes", httpMetadata: { contentType: "image/jpeg" } } });
   const res = await worker.fetch(new Request(`${ORIGIN}/api/social/media/fb-1`), socialEnv(fakeSocialDb(posts), media));
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("Content-Type"), "image/jpeg");
   assert.match(res.headers.get("Cache-Control"), /immutable/);
   assert.equal(await res.text(), "jpeg-bytes");
 
-  for (const url of [`${ORIGIN}/api/social/media/tt-1`, `${ORIGIN}/api/social/media/missing`, `${ORIGIN}/api/social/media/%2E%2E%2Fsecret`]) {
+  for (const url of [`${ORIGIN}/api/social/media/tt-1`, `${ORIGIN}/api/social/media/missing`, `${ORIGIN}/api/social/media/orphan`, `${ORIGIN}/api/social/media/%2E%2E%2Fsecret`]) {
     const missing = await worker.fetch(new Request(url), socialEnv(fakeSocialDb(posts), media));
     assert.equal(missing.status, 404, url);
   }
@@ -662,6 +666,7 @@ test("admin.html exposes Social curation controls wired to /admin/api/social/pos
   assert.match(html, /Hide|Unhide/);
   assert.match(html, /Pin|Unpin/);
   assert.match(html, /sort_order/);
+  assert.match(html, /\.social-actions \.field input:focus-visible\s*\{[^}]*3px solid var\(--red-deep\)/);
 });
 
 test("invalid session signature is rejected", async () => {

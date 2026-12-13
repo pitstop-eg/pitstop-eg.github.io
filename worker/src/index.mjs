@@ -48,7 +48,6 @@ function cookieAttrs(secure) {
 }
 const SOCIAL_COLUMNS = "id, platform, external_id, permalink, media_type, caption, published_at, thumbnail_key, has_media, is_hidden, is_pinned, sort_order, source, raw_updated_at, created_at";
 const SOCIAL_PLATFORMS = ["facebook", "instagram", "tiktok"];
-const SOCIAL_ORDER = "is_pinned DESC, (sort_order IS NULL) ASC, sort_order ASC, published_at DESC, id ASC";
 const BRIEF_COLUMNS = "id, name, phone, brand, budget, email, lanes, message, page, created_at, is_read";
 const DEFAULT_PAGE_SIZE = 8;
 const FILTER_WHERE = { unread: " WHERE is_read = 0", read: " WHERE is_read = 1" };
@@ -72,7 +71,7 @@ export default {
         status: 204,
         headers: {
           ...cors,
-          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Methods": socialPath.startsWith("/api/social") ? "GET, OPTIONS" : "POST, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type, Accept",
           "Access-Control-Max-Age": "86400",
         },
@@ -185,13 +184,14 @@ function compareSocial(a, b) {
   return byDate || String(a.id || "").localeCompare(String(b.id || ""));
 }
 
-function normalizePublicPost(row) {
+function normalizePublicPost(row, origin = "") {
   const hasMedia = Boolean(row.has_media) && Boolean(row.thumbnail_key);
   return {
     id: row.id, platform: row.platform, external_id: row.external_id, permalink: row.permalink,
     media_type: row.media_type, caption: row.caption, published_at: row.published_at,
     has_media: hasMedia, is_pinned: Boolean(row.is_pinned), sort_order: row.sort_order ?? null,
-    thumbnail_url: hasMedia ? `/api/social/media/${encodeURIComponent(row.id)}` : null,
+    // Absolute: the site (GitHub Pages) and this Worker are different origins.
+    thumbnail_url: hasMedia ? `${origin}/api/social/media/${encodeURIComponent(row.id)}` : null,
   };
 }
 
@@ -200,25 +200,30 @@ async function publicSocial(request, env, cors) {
   let rows;
   try {
     ({ results: rows } = await env.DB.prepare(
-      `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE is_hidden = 0 ORDER BY ${SOCIAL_ORDER}`,
+      `SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE is_hidden = 0`,
     ).all());
   } catch (err) {
     console.error("Failed to load social posts", err);
     return json({ ok: false, error: "Social feed unavailable." }, 500, cors);
   }
   let lastSyncAt = null;
+  const platforms = Object.fromEntries(SOCIAL_PLATFORMS.map((p) => [p, { last_success_at: null, last_error: null }]));
   try {
     const { results } = await env.DB.prepare("SELECT platform, last_success_at, last_error FROM social_sync_state").all();
-    for (const row of results || []) if (row.last_success_at && (!lastSyncAt || row.last_success_at > lastSyncAt)) lastSyncAt = row.last_success_at;
+    for (const row of results || []) {
+      if (platforms[row.platform]) platforms[row.platform] = { last_success_at: row.last_success_at ?? null, last_error: row.last_error ?? null };
+      if (row.last_success_at && (!lastSyncAt || row.last_success_at > lastSyncAt)) lastSyncAt = row.last_success_at;
+    }
   } catch { /* sync state is optional metadata; the feed itself still serves */ }
 
-  const posts = { facebook: [], instagram: [], tiktok: [] };
+  const origin = new URL(request.url).origin;
+  const posts = Object.fromEntries(SOCIAL_PLATFORMS.map((p) => [p, []]));
   for (const row of (rows || []).filter((r) => !r.is_hidden).sort(compareSocial)) {
-    if (posts[row.platform] && posts[row.platform].length < 3) posts[row.platform].push(normalizePublicPost(row));
+    if (posts[row.platform] && posts[row.platform].length < 3) posts[row.platform].push(normalizePublicPost(row, origin));
   }
   const headers = { ...cors, "Cache-Control": "public, max-age=60, s-maxage=300" };
   if (request.method === "HEAD") return new Response(null, { status: 200, headers: { ...headers, "Content-Type": "application/json" } });
-  return json({ ok: true, posts, last_sync_at: lastSyncAt, generated_at: new Date().toISOString() }, 200, headers);
+  return json({ ok: true, posts, platforms, last_sync_at: lastSyncAt, generated_at: new Date().toISOString() }, 200, headers);
 }
 
 async function socialMedia(request, env, pathname, cors) {
@@ -227,14 +232,12 @@ async function socialMedia(request, env, pathname, cors) {
   const id = decodeId(pathname.slice("/api/social/media/".length));
   if (!id || id.includes("/") || id.includes("\\") || id.includes("..")) return notFound();
 
-  let key = id;
+  let key;
   try {
     const row = await env.DB.prepare("SELECT thumbnail_key, has_media FROM social_posts WHERE id = ?").bind(id).first();
-    if (row) {
-      if (!row.thumbnail_key) return notFound();
-      key = row.thumbnail_key;
-    }
-  } catch { /* fall back to using :id as the R2 key directly */ }
+    if (!row?.thumbnail_key) return notFound();
+    key = row.thumbnail_key;
+  } catch { return notFound(); }
 
   if (!env.MEDIA?.get) return notFound();
   let object;
@@ -244,10 +247,10 @@ async function socialMedia(request, env, pathname, cors) {
   const headers = {
     ...cors,
     "Cache-Control": "public, max-age=31536000, immutable",
-    "Content-Type": object.httpMetadata?.contentType || object.contentType || "application/octet-stream",
+    "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
     "X-Content-Type-Options": "nosniff",
   };
-  const etag = object.httpEtag || object.etag;
+  const etag = object.httpEtag;
   if (etag) headers.ETag = etag;
   return new Response(request.method === "HEAD" ? null : (object.body ?? object), { status: 200, headers });
 }
@@ -547,8 +550,8 @@ async function adminApi(request, env, pathname, requestUrl) {
     const platform = requestUrl.searchParams.get("platform");
     if (platform !== null && !SOCIAL_PLATFORMS.includes(platform)) return json({ ok: false, error: "Unknown platform." }, 400);
     const { results } = platform
-      ? await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE platform = ? ORDER BY ${SOCIAL_ORDER}`).bind(platform).all()
-      : await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts ORDER BY platform ASC, ${SOCIAL_ORDER}`).all();
+      ? await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts WHERE platform = ?`).bind(platform).all()
+      : await env.DB.prepare(`SELECT ${SOCIAL_COLUMNS} FROM social_posts`).all();
     const posts = (results || []).sort((a, b) =>
       (SOCIAL_PLATFORMS.indexOf(a.platform) - SOCIAL_PLATFORMS.indexOf(b.platform)) || compareSocial(a, b));
     return json({ posts }, 200);

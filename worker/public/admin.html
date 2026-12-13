@@ -656,6 +656,9 @@
   .social-post .social-meta { color: var(--track); font-size: 1rem; }
   .social-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
   .social-actions .field input { color: var(--asphalt); background: #fff; border: 1px solid rgba(10,15,21,.35); width: 7rem; }
+  /* Light PAPER surface: yellow focus tokens are dark-only here (DESIGN.md). */
+  .social-actions .field input:focus { border-bottom-color: var(--red-deep); background: #fff; }
+  .social-actions .field input:focus-visible { outline: 3px solid var(--red-deep); outline-offset: 3px; border-bottom-color: var(--red-deep); }
   .badge { font-weight: 700; color: var(--red-deep); }
 
   /* =====================
@@ -974,8 +977,8 @@
         var meta = document.createElement("p");
         meta.className = "social-meta";
         meta.textContent = formatDate(item.published_at, true) + (item.is_hidden ? " · " : "") ;
-        if (item.is_hidden) { var b1 = document.createElement("span"); b1.className = "badge"; b1.textContent = "Hidden"; meta.append(b1); }
-        if (item.is_pinned) { var b2 = document.createElement("span"); b2.className = "badge"; b2.textContent = " Pinned"; meta.append(b2); }
+        if (item.is_hidden) { var hiddenBadge = document.createElement("span"); hiddenBadge.className = "badge"; hiddenBadge.textContent = "Hidden"; meta.append(hiddenBadge); }
+        if (item.is_pinned) { var pinnedBadge = document.createElement("span"); pinnedBadge.className = "badge"; pinnedBadge.textContent = " Pinned"; meta.append(pinnedBadge); }
 
         var actions = document.createElement("div");
         actions.className = "social-actions";
